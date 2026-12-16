@@ -351,7 +351,15 @@ class MainActivity : Activity() {
                     } else {
                         null
                     }
+val rawCurrent =
+    bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
 
+val ma: Double? =
+    if (rawCurrent == Long.MIN_VALUE || rawCurrent == 0L) {
+        null
+    } else {
+        kotlin.math.abs(rawCurrent).toDouble() / 1000.0
+    }
                 // Fallback estimate using battery capacity
                 // and measured charging current.
                 if (
