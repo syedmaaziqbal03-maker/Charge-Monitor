@@ -3,12 +3,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application
-        android:label="Charge Monitor"
         android:allowBackup="false"
+        android:label="Charge Monitor"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <activity
-            android:name=".MainActivity"
+            android:name="com.example.tabletcharge.MainActivity"
             android:exported="true">
 
             <intent-filter>
@@ -19,4 +19,5 @@
         </activity>
 
     </application>
+
 </manifest>
