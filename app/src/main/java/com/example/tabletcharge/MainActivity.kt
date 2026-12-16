@@ -199,12 +199,12 @@ class MainActivity : Activity() {
                 BatteryManager.BATTERY_PROPERTY_CURRENT_NOW
             )
 
-        val ma: Double? =
-            if (raw == Long.MIN_VALUE || raw == 0L) {
-                null
-            } else {
-                abs(raw).toDouble() / 1000.0
-            }
+        val watts: Double? =
+    if (ma != null && mv > 0) {
+        ma * mv / 1000000.0
+    } else {
+        null
+    }
 
         val watts: Double? =
             if (ma != null && mv > 0) {
