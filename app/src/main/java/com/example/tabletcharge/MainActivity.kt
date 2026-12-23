@@ -156,7 +156,7 @@ class MainActivity : Activity() {
         val na = "Not available"
         rows["Tablet"]?.text = Build.MANUFACTURER + " " + Build.MODEL
         rows["Battery level"]?.text = "" + pct.roundToInt() + "%"
-        rows["Charging"]?.text = if (full) "Full" else if (charging) "⚡ Yes" else "No"
+        rows["Charging"]?.text = if (full) "Full" else if (charging) "Yes" else "No"
         rows["Charging speed"]?.text =
             if (!charging) "Not charging"
             else if (watts != null && ma != null) String.format("%.1f W (%d mA)", watts, ma.roundToInt())
@@ -183,7 +183,7 @@ class MainActivity : Activity() {
         } else if (!charging) {
             timeView.text = "Not charging"; subView.text = "Plug in a charger to see the time to full."
         } else if (ma == null || ma < 50) {
-            timeView.text = "⚡ Measuring..."
+            timeView.text = "Measuring..."
             subView.text = "This tablet does not report enough data to estimate the time."
         } else {
             // Charging slows above 80%. Below 80% use the measured speed;
