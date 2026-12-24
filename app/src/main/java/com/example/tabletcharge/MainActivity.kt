@@ -134,11 +134,6 @@ class MainActivity : Activity() {
             else if (abs(raw) < 10_000) abs(raw).toDouble() else abs(raw) / 1000.0
         val watts: Double? = if (ma != null && mv > 0) ma * mv / 1_000_000.0 else null
 
-        // Capacity now: charge counter divided by charge level (needs level above ~20%).
-        val counterUah = try { bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER) } catch (e: Throwable) { 0 }
-        val capNow: Double? = if (counterUah > 0 && pct >= 20f) counterUah / 1000.0 / (pct / 100.0) else null
-        val capacityForTime = capNow ?: designMah
-
         // Health percentage: only shown if the tablet reports it (Android 14 and newer).
         var healthPct: Int? = null
         if (Build.VERSION.SDK_INT >= 34) {
@@ -153,6 +148,11 @@ class MainActivity : Activity() {
             if (c > 0) cycles = c
         }
 
+        // "Capacity now" from the charge-counter sensor is unreliable on this tablet,
+        // so it is not shown, and the charging-time estimate always uses the fixed
+        // original capacity instead.
+        val capacityForTime = designMah
+
         val na = "Not available"
         rows["Tablet"]?.text = Build.MANUFACTURER + " " + Build.MODEL
         rows["Battery level"]?.text = "" + pct.roundToInt() + "%"
@@ -164,7 +164,7 @@ class MainActivity : Activity() {
         rows["Temperature"]?.text =
             if (tempRaw != Int.MIN_VALUE) String.format("%.1f °C", tempRaw / 10f) else na
         rows["Voltage"]?.text = if (mv > 0) String.format("%.2f V", mv / 1000f) else na
-        rows["Capacity now"]?.text = if (capNow != null) "" + capNow.roundToInt() + " mAh" else "Needs level above 20%"
+        rows["Capacity now"]?.text = "Not shown (unreliable on this tablet)"
         rows["Original capacity"]?.text = "" + designMah.roundToInt() + " mAh"
         rows["Battery health"]?.text = if (healthPct != null) "" + healthPct + "%" else "Not reported by tablet"
         rows["Health status"]?.text = when (healthCode) {
