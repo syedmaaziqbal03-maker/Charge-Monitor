@@ -182,7 +182,7 @@ class MainActivity : Activity() {
             timeView.text = "Fully charged"; subView.text = ""
         } else if (!charging) {
             timeView.text = "Not charging"; subView.text = "Plug in a charger to see the time to full."
-        } else if (ma == null || ma < 50) {
+        } else if (ma == null) {
             timeView.text = "Measuring..."
             subView.text = "This tablet does not report enough data to estimate the time."
         } else {
