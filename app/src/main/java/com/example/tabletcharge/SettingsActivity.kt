@@ -59,6 +59,60 @@ class SettingsActivity : Activity() {
             setPadding(0, 0, 0, dp(24))
         })
 
+        // --- App's own theme ---
+        fun sectionTitleLocal(text: String, topPad: Int) {
+            root.addView(TextView(this).apply {
+                this.text = text; textSize = 16f; setTypeface(null, Typeface.BOLD)
+                setPadding(0, dp(topPad), 0, dp(10))
+            })
+        }
+        fun makeOptionRowLocal(label: String, isSelected: Boolean, onClick: () -> Unit): TextView {
+            return TextView(this).apply {
+                text = (if (isSelected) "✓  " else "    ") + label
+                textSize = 16f
+                setTextColor(if (isSelected) Color.parseColor("#14806B") else Color.DKGRAY)
+                setTypeface(null, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
+                setPadding(dp(4), dp(14), dp(4), dp(14))
+                gravity = Gravity.CENTER_VERTICAL
+                setOnClickListener { onClick() }
+            }
+        }
+
+        sectionTitleLocal("App theme", 0)
+        val appThemeList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(appThemeList)
+        fun redrawAppThemes() {
+            appThemeList.removeAllViews()
+            val current = ThemePrefs.getAppThemeIndex(this)
+            ThemePrefs.THEMES.forEachIndexed { index, pair ->
+                appThemeList.addView(makeOptionRowLocal(pair.first, index == current) {
+                    ThemePrefs.setAppThemeIndex(this, index); redrawAppThemes()
+                })
+            }
+        }
+        redrawAppThemes()
+
+        sectionTitleLocal("App liquid glass background", 28)
+        val appGlassRow = TextView(this)
+        fun redrawAppGlass() {
+            val on = ThemePrefs.getAppGlass(this)
+            appGlassRow.text = if (on) "✓  On  (restart the app after changing this)" else "     Off  (plain white background)"
+            appGlassRow.setTextColor(if (on) Color.parseColor("#14806B") else Color.DKGRAY)
+            appGlassRow.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
+        }
+        appGlassRow.apply {
+            textSize = 16f
+            setPadding(dp(4), dp(14), dp(4), dp(14))
+            gravity = Gravity.CENTER_VERTICAL
+            setOnClickListener {
+                ThemePrefs.setAppGlass(this@SettingsActivity, !ThemePrefs.getAppGlass(this@SettingsActivity))
+                redrawAppGlass()
+            }
+        }
+        redrawAppGlass()
+        root.addView(appGlassRow)
+
+        // --- Screen saver settings below ---
         fun sectionTitle(text: String, topPad: Int = 28) {
             root.addView(TextView(this).apply {
                 this.text = text; textSize = 16f; setTypeface(null, Typeface.BOLD)
@@ -78,8 +132,7 @@ class SettingsActivity : Activity() {
             }
         }
 
-        // --- Theme ---
-        sectionTitle("Screen saver theme", 0)
+        sectionTitle("Screen saver theme")
         val themeList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(themeList)
         fun redrawThemes() {
@@ -108,8 +161,8 @@ class SettingsActivity : Activity() {
         }
         redrawSpeeds()
 
-        // --- Liquid glass toggle ---
-        sectionTitle("Liquid glass effect")
+        // --- Liquid glass toggle (screen saver) ---
+        sectionTitle("Screen saver liquid glass effect")
         val glassRow = TextView(this)
         fun redrawGlass() {
             val on = ThemePrefs.getGlass(this)
@@ -194,7 +247,7 @@ class SettingsActivity : Activity() {
         })
 
         root.addView(TextView(this).apply {
-            text = "These settings control the Charge Monitor screen saver. " +
+            text = "The screen saver settings above apply to Charge Monitor as a screen saver. " +
                 "Turn it on in your tablet's Settings → Display → Screen saver → While charging."
             textSize = 13f; setTextColor(Color.GRAY)
             setPadding(0, dp(28), 0, 0)
