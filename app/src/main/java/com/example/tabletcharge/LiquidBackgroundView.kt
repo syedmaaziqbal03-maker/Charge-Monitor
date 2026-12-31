@@ -21,6 +21,10 @@ object ThemePrefs {
     const val KEY_ROTATION = "panel_rotation"
     const val KEY_SIZE = "panel_size"
 
+    // Separate keys for the app's own screen (not the screen saver).
+    const val KEY_APP_THEME = "app_theme_index"
+    const val KEY_APP_GLASS = "app_liquid_glass"
+
     val THEMES = arrayOf(
         "Teal & Blue"   to intArrayOf(Color.parseColor("#102A43"), Color.parseColor("#0B2E2A"), Color.parseColor("#14806B"), Color.parseColor("#2FD0B0")),
         "Purple Dream"  to intArrayOf(Color.parseColor("#1A0B2E"), Color.parseColor("#2A1240"), Color.parseColor("#6A3FBF"), Color.parseColor("#B07CFF")),
@@ -34,6 +38,7 @@ object ThemePrefs {
     val SIZE_NAMES = arrayOf("Small", "Medium", "Large")
     val SIZE_SCALES = floatArrayOf(0.75f, 1.0f, 1.3f)
 
+    // --- Screen saver theme ---
     fun getIndex(ctx: Context): Int {
         val i = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_THEME, 0)
         return if (i in THEMES.indices) i else 0
@@ -59,7 +64,6 @@ object ThemePrefs {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_GLASS, on).apply()
     }
 
-    // Position as a fraction of the screen, 0f..1f, where 0.5/0.5 is the exact center.
     fun getPosX(ctx: Context): Float =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getFloat(KEY_POS_X, 0.5f)
     fun getPosY(ctx: Context): Float =
@@ -71,7 +75,6 @@ object ThemePrefs {
             .apply()
     }
 
-    // Rotation in degrees, 0..359, any value, stored as float.
     fun getRotation(ctx: Context): Float =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getFloat(KEY_ROTATION, 0f)
     fun setRotation(ctx: Context, degrees: Float) {
@@ -85,4 +88,65 @@ object ThemePrefs {
         return if (i in SIZE_NAMES.indices) i else 1
     }
     fun setSizeIndex(ctx: Context, index: Int) {
-        ctx.getSharedPreferences
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_SIZE, index).apply()
+    }
+    fun sizeScale(ctx: Context): Float = SIZE_SCALES[getSizeIndex(ctx)]
+
+    // --- App's own theme (separate from the screen saver) ---
+    fun getAppThemeIndex(ctx: Context): Int {
+        val i = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_APP_THEME, 0)
+        return if (i in THEMES.indices) i else 0
+    }
+    fun setAppThemeIndex(ctx: Context, index: Int) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_APP_THEME, index).apply()
+    }
+    fun appColors(ctx: Context): IntArray = THEMES[getAppThemeIndex(ctx)].second
+    fun appAccent(ctx: Context): Int = appColors(ctx)[3]
+
+    fun getAppGlass(ctx: Context): Boolean =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_APP_GLASS, false)
+    fun setAppGlass(ctx: Context, on: Boolean) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_APP_GLASS, on).apply()
+    }
+}
+
+// Soft moving blurred color blobs, for a "liquid glass" feel using plain Canvas drawing.
+class LiquidBackgroundView(context: Context) : View(context) {
+
+    private var palette: IntArray = ThemePrefs.colors(context)
+    private var durationMs: Long = ThemePrefs.speedDuration(context)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var t = 0f
+    private var animator: ValueAnimator? = null
+
+    fun setPalette(colors: IntArray) { palette = colors; invalidate() }
+    fun setSpeedMs(ms: Long) { durationMs = ms; val wasRunning = animator?.isRunning == true; if (wasRunning) { stop(); start() } }
+
+    fun start() {
+        animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = durationMs
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener { t = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+
+    fun stop() { animator?.cancel() }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat(); val h = height.toFloat()
+        canvas.drawColor(palette[0])
+        val angle = t * 2f * Math.PI.toFloat()
+
+        drawBlob(canvas, w * (0.5f + 0.28f * sin(angle.toDouble()).toFloat()), h * 0.3f, w * 0.55f, palette[1])
+        drawBlob(canvas, w * (0.5f + 0.3f * sin((angle + 2f).toDouble()).toFloat()), h * 0.7f, w * 0.5f, palette[2])
+        drawBlob(canvas, w * (0.5f + 0.25f * sin((angle + 4f).toDouble()).toFloat()), h * 0.5f, w * 0.35f, palette[3])
+    }
+
+    private fun drawBlob(canvas: Canvas, cx: Float, cy: Float, radius: Float, color: Int) {
+        val c = Color.argb(70, Color.red(color), Color.green(color), Color.blue(color))
+        paint.shader = RadialGradient(cx, cy, radius, c, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        canvas.drawCircle(cx, cy, radius, paint)
+    }
+}
