@@ -28,7 +28,6 @@ class MainActivity : Activity() {
     private lateinit var subView: TextView
     private val rows = LinkedHashMap<String, TextView>()
 
-    // Original battery capacity of this tablet in mAh.
     private val designMah: Double = 5100.0
 
     private val ticker = object : Runnable {
@@ -107,17 +106,11 @@ class MainActivity : Activity() {
         }
 
         root.addView(TextView(this).apply {
-            text = "Theme"; textSize = 15f; setTypeface(null, Typeface.BOLD)
+            text = "⚙  Settings"; textSize = 16f; setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#14806B"))
             setPadding(0, dp(24), 0, dp(10))
-        })
-        root.addView(TextView(this).apply {
-            text = ThemePrefs.THEMES[ThemePrefs.getIndex(this@MainActivity)].first + "  (tap to change)"
-            textSize = 15f; setTextColor(Color.parseColor("#14806B")); setTypeface(null, Typeface.BOLD)
-            setPadding(0, 0, 0, dp(10))
             setOnClickListener {
-                val next = (ThemePrefs.getIndex(this@MainActivity) + 1) % ThemePrefs.THEMES.size
-                ThemePrefs.setIndex(this@MainActivity, next)
-                text = ThemePrefs.THEMES[next].first + "  (tap to change)"
+                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
             }
         })
 
@@ -144,13 +137,11 @@ class MainActivity : Activity() {
         val mv = i.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0)
         val healthCode = i.getIntExtra(BatteryManager.EXTRA_HEALTH, BatteryManager.BATTERY_HEALTH_UNKNOWN)
 
-        // Current: most devices report microamps, a few report milliamps.
         val raw = try { bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) } catch (e: Throwable) { Long.MIN_VALUE }
         val ma: Double? = if (raw == Long.MIN_VALUE || raw == 0L) null
             else if (abs(raw) < 10_000) abs(raw).toDouble() else abs(raw) / 1000.0
         val watts: Double? = if (ma != null && mv > 0) ma * mv / 1_000_000.0 else null
 
-        // Health percentage: only shown if the tablet reports it (Android 14 and newer).
         var healthPct: Int? = null
         if (Build.VERSION.SDK_INT >= 34) {
             try {
@@ -164,9 +155,6 @@ class MainActivity : Activity() {
             if (c > 0) cycles = c
         }
 
-        // "Capacity now" from the charge-counter sensor is unreliable on this tablet,
-        // so it is not shown, and the charging-time estimate always uses the fixed
-        // original capacity instead.
         val capacityForTime = designMah
 
         val na = "Not available"
@@ -202,8 +190,6 @@ class MainActivity : Activity() {
             timeView.text = "Measuring..."
             subView.text = "This tablet does not report enough data to estimate the time."
         } else {
-            // Charging slows above 80%. Below 80% use the measured speed;
-            // above 80% assume about 40% of it, or 70% if already measured there.
             val fastPct = max(0f, 80f - min(pct, 80f))
             val slowPct = 100f - max(pct, 80f)
             val slowFactor = if (pct >= 80f) 0.7 else 0.4
