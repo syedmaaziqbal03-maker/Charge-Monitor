@@ -6,12 +6,14 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -27,6 +29,7 @@ class MainActivity : Activity() {
     private lateinit var timeView: TextView
     private lateinit var subView: TextView
     private val rows = LinkedHashMap<String, TextView>()
+    private var liquid: LiquidBackgroundView? = null
 
     private val designMah: Double = 5100.0
 
@@ -52,8 +55,16 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onResume() { super.onResume(); if (rows.isNotEmpty()) handler.post(ticker) }
-    override fun onPause() { super.onPause(); handler.removeCallbacks(ticker) }
+    override fun onResume() {
+        super.onResume()
+        if (rows.isNotEmpty()) handler.post(ticker)
+        liquid?.start()
+    }
+    override fun onPause() {
+        super.onPause()
+        handler.removeCallbacks(ticker)
+        liquid?.stop()
+    }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -69,19 +80,25 @@ class MainActivity : Activity() {
     }
 
     private fun buildUi() {
+        val useAppGlass = ThemePrefs.getAppGlass(this)
+        val accent = if (useAppGlass) ThemePrefs.appAccent(this) else Color.parseColor("#14806B")
+        val textColorMain = if (useAppGlass) Color.WHITE else Color.BLACK
+        val textColorMuted = if (useAppGlass) Color.LTGRAY else Color.GRAY
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(36), dp(20), dp(32))
         }
         root.addView(TextView(this).apply {
             text = "Charge monitor"; textSize = 22f; setTypeface(null, Typeface.BOLD)
+            setTextColor(textColorMain)
         })
         timeView = TextView(this).apply {
             textSize = 42f; setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#14806B")); setPadding(0, dp(20), 0, 0)
+            setTextColor(accent); setPadding(0, dp(20), 0, 0)
         }
         subView = TextView(this).apply {
-            textSize = 15f; setTextColor(Color.GRAY); setPadding(0, 0, 0, dp(20))
+            textSize = 15f; setTextColor(textColorMuted); setPadding(0, 0, 0, dp(20))
         }
         root.addView(timeView); root.addView(subView)
 
@@ -95,11 +112,12 @@ class MainActivity : Activity() {
                 setPadding(0, dp(10), 0, dp(10))
             }
             line.addView(TextView(this).apply {
-                text = label; textSize = 15f; setTextColor(Color.GRAY)
+                text = label; textSize = 15f; setTextColor(textColorMuted)
                 layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
             })
             val v = TextView(this).apply {
                 textSize = 15f; setTypeface(null, Typeface.BOLD); gravity = Gravity.END
+                setTextColor(textColorMain)
                 layoutParams = LinearLayout.LayoutParams(0, -2, 1.3f)
             }
             line.addView(v); rows[label] = v; root.addView(line)
@@ -107,7 +125,7 @@ class MainActivity : Activity() {
 
         root.addView(TextView(this).apply {
             text = "⚙  Settings"; textSize = 16f; setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#14806B"))
+            setTextColor(accent)
             setPadding(0, dp(24), 0, dp(10))
             setOnClickListener {
                 startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
@@ -117,9 +135,25 @@ class MainActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "Values come from sensors your tablet reports and may be inaccurate. " +
                 "For exact battery health, use your tablet maker's own diagnostics app."
-            textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(20), 0, 0)
+            textSize = 12f; setTextColor(textColorMuted); setPadding(0, dp(20), 0, 0)
         })
-        setContentView(ScrollView(this).apply { addView(root) })
+
+        if (useAppGlass) {
+            // Moving color background with a frosted panel holding all the content.
+            val container = FrameLayout(this)
+            val bg = LiquidBackgroundView(this).apply { setPalette(ThemePrefs.appColors(this@MainActivity)) }
+            liquid = bg
+            container.addView(bg, FrameLayout.LayoutParams(-1, -1))
+
+            root.background = GradientDrawable().apply {
+                setColor(Color.argb(60, 255, 255, 255))
+            }
+            val scroll = ScrollView(this).apply { addView(root) }
+            container.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+            setContentView(container)
+        } else {
+            setContentView(ScrollView(this).apply { addView(root) })
+        }
         handler.post(ticker)
     }
 
