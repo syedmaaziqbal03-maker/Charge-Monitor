@@ -127,4 +127,5 @@ class SettingsActivity : Activity() {
             setPadding(dp(4), dp(14), dp(4), dp(14))
             gravity = Gravity.CENTER_VERTICAL
             setOnClickListener {
-                T
+                    private fun Float.roundToIntLocal(): Int = Math.round(this)
+}
