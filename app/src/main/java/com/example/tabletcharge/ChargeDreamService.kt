@@ -1,7 +1,5 @@
 package com.example.tabletcharge
 
-import android.animation.ArgbEvaluator
-import android.animation.ValueAnimator
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.BatteryManager
@@ -9,7 +7,6 @@ import android.os.Handler
 import android.os.Looper
 import android.service.dreams.DreamService
 import android.view.Gravity
-import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -22,17 +19,11 @@ class ChargeDreamService : DreamService() {
 
     private lateinit var bm: BatteryManager
     private val handler = Handler(Looper.getMainLooper())
-    private lateinit var container: FrameLayout
+    private lateinit var liquid: LiquidBackgroundView
     private lateinit var timeView: TextView
     private lateinit var subView: TextView
     private val rows = LinkedHashMap<String, TextView>()
     private val designMah: Double = 5100.0
-
-    private val colors = intArrayOf(
-        Color.parseColor("#0B2E2A"), Color.parseColor("#102A43"),
-        Color.parseColor("#2A1240"), Color.parseColor("#0B2E2A")
-    )
-    private var colorAnimator: ValueAnimator? = null
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -47,30 +38,27 @@ class ChargeDreamService : DreamService() {
         isFullscreen = true
         bm = getSystemService(BATTERY_SERVICE) as BatteryManager
         buildUi()
-        startColorCycle()
     }
 
-    override fun onDreamingStarted() { super.onDreamingStarted(); handler.post(ticker) }
+    override fun onDreamingStarted() {
+        super.onDreamingStarted()
+        handler.post(ticker)
+        liquid.start()
+    }
     override fun onDreamingStopped() {
         super.onDreamingStopped()
         handler.removeCallbacks(ticker)
-        colorAnimator?.cancel()
+        liquid.stop()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private fun startColorCycle() {
-        colorAnimator = ValueAnimator.ofObject(ArgbEvaluator(), *colors.toTypedArray()).apply {
-            duration = 24000L
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = LinearInterpolator()
-            addUpdateListener { container.setBackgroundColor(it.animatedValue as Int) }
-            start()
-        }
-    }
-
     private fun buildUi() {
-        container = FrameLayout(this)
+        val container = FrameLayout(this)
+        liquid = LiquidBackgroundView(this).apply { setPalette(ThemePrefs.colors(this@ChargeDreamService)) }
+        container.addView(liquid, FrameLayout.LayoutParams(-1, -1))
+
+        val accent = ThemePrefs.accent(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -82,7 +70,7 @@ class ChargeDreamService : DreamService() {
         })
         timeView = TextView(this).apply {
             textSize = 52f; setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#2FD0B0")); gravity = Gravity.CENTER
+            setTextColor(accent); gravity = Gravity.CENTER
             setPadding(0, dp(20), 0, 0)
         }
         subView = TextView(this).apply {
@@ -106,10 +94,7 @@ class ChargeDreamService : DreamService() {
             line.addView(v); rows[label] = v; root.addView(line)
         }
 
-        val frameParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT
-        ).apply { gravity = Gravity.CENTER }
-        container.addView(root, frameParams)
+        container.addView(root, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
         setContentView(container)
         handler.post(ticker)
     }
@@ -145,8 +130,7 @@ class ChargeDreamService : DreamService() {
         } else if (!charging) {
             timeView.text = "Not charging"; subView.text = ""
         } else if (ma == null) {
-            timeView.text = "Measuring..."
-            subView.text = ""
+            timeView.text = "Measuring..."; subView.text = ""
         } else {
             val fastPct = max(0f, 80f - min(pct, 80f))
             val slowPct = 100f - max(pct, 80f)
