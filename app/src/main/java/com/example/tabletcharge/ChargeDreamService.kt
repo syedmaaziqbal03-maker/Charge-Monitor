@@ -2,6 +2,7 @@ package com.example.tabletcharge
 
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
@@ -55,27 +56,42 @@ class ChargeDreamService : DreamService() {
 
     private fun buildUi() {
         val container = FrameLayout(this)
-        liquid = LiquidBackgroundView(this).apply { setPalette(ThemePrefs.colors(this@ChargeDreamService)) }
+        liquid = LiquidBackgroundView(this).apply {
+            setPalette(ThemePrefs.colors(this@ChargeDreamService))
+            setSpeedMs(ThemePrefs.speedDuration(this@ChargeDreamService))
+        }
         container.addView(liquid, FrameLayout.LayoutParams(-1, -1))
 
         val accent = ThemePrefs.accent(this)
+        val useGlass = ThemePrefs.getGlass(this)
+        val scale = ThemePrefs.sizeScale(this)
+        val rotation = ThemePrefs.getRotation(this)
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(32), dp(32), dp(32), dp(32))
+            setPadding((dp(32) * scale).toInt(), (dp(32) * scale).toInt(), (dp(32) * scale).toInt(), (dp(32) * scale).toInt())
+            this.rotation = rotation
+            if (useGlass) {
+                background = GradientDrawable().apply {
+                    setColor(Color.argb(55, 255, 255, 255))
+                    cornerRadius = dp(28).toFloat()
+                    setStroke(dp(1), Color.argb(90, 255, 255, 255))
+                }
+            }
         }
         root.addView(TextView(this).apply {
-            text = "Charge monitor"; textSize = 20f; setTypeface(null, Typeface.BOLD)
+            text = "Charge monitor"; textSize = 20f * scale; setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE); gravity = Gravity.CENTER
         })
         timeView = TextView(this).apply {
-            textSize = 52f; setTypeface(null, Typeface.BOLD)
+            textSize = 52f * scale; setTypeface(null, Typeface.BOLD)
             setTextColor(accent); gravity = Gravity.CENTER
-            setPadding(0, dp(20), 0, 0)
+            setPadding(0, (dp(20) * scale).toInt(), 0, 0)
         }
         subView = TextView(this).apply {
-            textSize = 16f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(28))
+            textSize = 16f * scale; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER
+            setPadding(0, 0, 0, (dp(28) * scale).toInt())
         }
         root.addView(timeView); root.addView(subView)
 
@@ -83,18 +99,31 @@ class ChargeDreamService : DreamService() {
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
-                setPadding(0, dp(6), 0, dp(6))
+                setPadding(0, (dp(6) * scale).toInt(), 0, (dp(6) * scale).toInt())
             }
             line.addView(TextView(this).apply {
-                text = "$label:  "; textSize = 16f; setTextColor(Color.LTGRAY)
+                text = "$label:  "; textSize = 16f * scale; setTextColor(Color.LTGRAY)
             })
             val v = TextView(this).apply {
-                textSize = 16f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE)
+                textSize = 16f * scale; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE)
             }
             line.addView(v); rows[label] = v; root.addView(line)
         }
 
-        container.addView(root, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        container.addView(root, FrameLayout.LayoutParams(-2, -2))
+
+        // Position the panel using the saved fraction, once sizes are known.
+        container.post {
+            val px = ThemePrefs.getPosX(this)
+            val py = ThemePrefs.getPosY(this)
+            val parentW = container.width
+            val parentH = container.height
+            val childW = root.width
+            val childH = root.height
+            root.x = (px * parentW - childW / 2f).coerceIn(0f, (parentW - childW).coerceAtLeast(0).toFloat())
+            root.y = (py * parentH - childH / 2f).coerceIn(0f, (parentH - childH).coerceAtLeast(0).toFloat())
+        }
+
         setContentView(container)
         handler.post(ticker)
     }
@@ -102,8 +131,8 @@ class ChargeDreamService : DreamService() {
     private fun refresh() {
         val i = registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)) ?: return
         val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-        val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-        val pct = if (level >= 0) level * 100f / scale
+        val scale2 = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        val pct = if (level >= 0) level * 100f / scale2
                   else bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).toFloat()
         val status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
         val plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
