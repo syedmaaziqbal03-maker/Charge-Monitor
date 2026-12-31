@@ -35,7 +35,6 @@ object ThemePrefs {
     fun accent(ctx: Context): Int = colors(ctx)[3]
 }
 
-// Soft moving blurred color blobs, for a "liquid glass" feel using plain Canvas drawing.
 class LiquidBackgroundView(context: Context) : View(context) {
 
     private var palette: IntArray = ThemePrefs.colors(context)
