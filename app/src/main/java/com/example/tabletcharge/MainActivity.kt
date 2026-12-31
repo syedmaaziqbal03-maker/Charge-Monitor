@@ -105,6 +105,22 @@ class MainActivity : Activity() {
             }
             line.addView(v); rows[label] = v; root.addView(line)
         }
+
+        root.addView(TextView(this).apply {
+            text = "Theme"; textSize = 15f; setTypeface(null, Typeface.BOLD)
+            setPadding(0, dp(24), 0, dp(10))
+        })
+        root.addView(TextView(this).apply {
+            text = ThemePrefs.THEMES[ThemePrefs.getIndex(this@MainActivity)].first + "  (tap to change)"
+            textSize = 15f; setTextColor(Color.parseColor("#14806B")); setTypeface(null, Typeface.BOLD)
+            setPadding(0, 0, 0, dp(10))
+            setOnClickListener {
+                val next = (ThemePrefs.getIndex(this@MainActivity) + 1) % ThemePrefs.THEMES.size
+                ThemePrefs.setIndex(this@MainActivity, next)
+                text = ThemePrefs.THEMES[next].first + "  (tap to change)"
+            }
+        })
+
         root.addView(TextView(this).apply {
             text = "Values come from sensors your tablet reports and may be inaccurate. " +
                 "For exact battery health, use your tablet maker's own diagnostics app."
