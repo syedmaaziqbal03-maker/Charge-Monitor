@@ -113,9 +113,6 @@ class SettingsActivity : Activity() {
             })
             return box
         }
-        // A row of color circles. getColor reads each theme's representative color;
-        // isSelected checks the current index; onPick sets it. Reused for accent swatches,
-        // app theme circles, and screen saver theme circles.
         fun makeColorCircleRow(count: Int, getColor: (Int) -> Int, getSelected: () -> Int, onPick: (Int) -> Unit): LinearLayout {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             fun redraw() {
@@ -141,14 +138,40 @@ class SettingsActivity : Activity() {
             redraw()
             return row
         }
+        fun makeTextRowPicker(names: Array<String>, getSelected: () -> Int, onPick: (Int) -> Unit): LinearLayout {
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            fun redraw() {
+                list.removeAllViews()
+                val current = getSelected()
+                names.forEachIndexed { index, name ->
+                    list.addView(TextView(this).apply {
+                        text = (if (index == current) "\u2713  " else "    ") + name
+                        textSize = 16f
+                        setTextColor(if (index == current) accent else mutedText)
+                        setTypeface(null, if (index == current) Typeface.BOLD else Typeface.NORMAL)
+                        setPadding(dp(4), dp(12), dp(4), dp(12))
+                        setOnClickListener { onPick(index); redraw() }
+                    })
+                }
+            }
+            redraw()
+            return list
+        }
 
-        // --- App background theme (color circles) ---
+        // --- App background theme ---
         sectionTitle("App background theme", 0)
         root.addView(makeColorCircleRow(
             ThemePrefs.THEMES.size,
             { ThemePrefs.THEMES[it].second[2] },
             { ThemePrefs.getAppThemeIndex(this) },
             { ThemePrefs.setAppThemeIndex(this, it); recreate() }
+        ))
+
+        sectionTitle("Gradient style")
+        root.addView(makeTextRowPicker(
+            ThemePrefs.GRADIENT_STYLE_NAMES,
+            { ThemePrefs.getGradientStyleApp(this) },
+            { ThemePrefs.setGradientStyleApp(this, it); recreate() }
         ))
 
         sectionTitle("Liquid glass (app + Settings)")
@@ -227,13 +250,20 @@ class SettingsActivity : Activity() {
             setOnClickListener { ThemePrefs.resetGlassDefaults(this@SettingsActivity); recreate() }
         })
 
-        // --- Screen saver theme (color circles) ---
+        // --- Screen saver theme ---
         sectionTitle("Screen saver theme")
         root.addView(makeColorCircleRow(
             ThemePrefs.THEMES.size,
             { ThemePrefs.THEMES[it].second[2] },
             { ThemePrefs.getIndex(this) },
             { ThemePrefs.setIndex(this, it) }
+        ))
+
+        sectionTitle("Screen saver gradient style")
+        root.addView(makeTextRowPicker(
+            ThemePrefs.GRADIENT_STYLE_NAMES,
+            { ThemePrefs.getGradientStyleSaver(this) },
+            { ThemePrefs.setGradientStyleSaver(this, it) }
         ))
 
         sectionTitle("Animation speed")
@@ -263,6 +293,9 @@ class SettingsActivity : Activity() {
         root.addView(makeSwitch("Screen saver glass accent color on  (off = plain white glass)",
             { ThemePrefs.getSaverColoredGlass(this) }, { ThemePrefs.setSaverColoredGlass(this, it) }))
 
+        root.addView(makeSwitch("Spinning gradient lights (rotating ring around the edges)",
+            { ThemePrefs.getSaverSpinLights(this) }, { ThemePrefs.setSaverSpinLights(this, it) }))
+
         root.addView(makeSlider("Screen saver glass intensity",
             { ThemePrefs.getSaverIntensity(this) }, { ThemePrefs.setSaverIntensity(this, it) }))
         root.addView(makeSlider("Screen saver corner roundness",
@@ -271,23 +304,11 @@ class SettingsActivity : Activity() {
             { ThemePrefs.getSaverBlur(this) }, { ThemePrefs.setSaverBlur(this, it) }))
 
         sectionTitle("Panel size")
-        val sizeList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(sizeList)
-        fun redrawSizes() {
-            sizeList.removeAllViews()
-            val current = ThemePrefs.getSizeIndex(this)
-            ThemePrefs.SIZE_NAMES.forEachIndexed { index, name ->
-                sizeList.addView(TextView(this).apply {
-                    text = (if (index == current) "\u2713  " else "    ") + name
-                    textSize = 16f
-                    setTextColor(if (index == current) accent else mutedText)
-                    setTypeface(null, if (index == current) Typeface.BOLD else Typeface.NORMAL)
-                    setPadding(dp(4), dp(14), dp(4), dp(14))
-                    setOnClickListener { ThemePrefs.setSizeIndex(this@SettingsActivity, index); redrawSizes() }
-                })
-            }
-        }
-        redrawSizes()
+        root.addView(makeTextRowPicker(
+            ThemePrefs.SIZE_NAMES,
+            { ThemePrefs.getSizeIndex(this) },
+            { ThemePrefs.setSizeIndex(this, it) }
+        ))
 
         sectionTitle("Panel position (drag the dot)")
         val picker = PositionPickerView(this)
@@ -338,7 +359,10 @@ class SettingsActivity : Activity() {
 
         if (useGlass) {
             val container = FrameLayout(this)
-            val bg = LiquidBackgroundView(this).apply { setPalette(ThemePrefs.appColors(this@SettingsActivity)) }
+            val bg = LiquidBackgroundView(this).apply {
+                setPalette(ThemePrefs.appColors(this@SettingsActivity))
+                setGradientStyle(ThemePrefs.getGradientStyleApp(this@SettingsActivity))
+            }
             container.addView(bg, FrameLayout.LayoutParams(-1, -1))
             bg.start()
             val intensity = ThemePrefs.getGlassIntensity(this)
