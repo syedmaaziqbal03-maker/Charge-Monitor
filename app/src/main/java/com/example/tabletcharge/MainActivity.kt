@@ -8,8 +8,6 @@ import android.graphics.Color
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -33,7 +31,6 @@ class MainActivity : Activity() {
     private lateinit var subView: TextView
     private val rows = LinkedHashMap<String, TextView>()
     private var liquid: LiquidBackgroundView? = null
-    private var builtOnce = false
 
     private val designMah: Double = 5100.0
 
@@ -91,6 +88,15 @@ class MainActivity : Activity() {
         val textColorMain = if (useAppGlass) Color.WHITE else Color.BLACK
         val textColorMuted = if (useAppGlass) Color.LTGRAY else Color.GRAY
 
+        val style = ThemePrefs.getGlassStyle(this)
+        val intensity = ThemePrefs.getGlassIntensity(this)
+        val baseAlpha = ThemePrefs.GLASS_STYLE_BASE_ALPHA[style]
+        val tileAlpha = ((baseAlpha * intensity) / 40f).roundToInt().coerceIn(15, 200)
+        val tintColor = if (ThemePrefs.getColoredGlass(this)) accentGlass else Color.WHITE
+        val cornerDp = dp(8) + ((ThemePrefs.getCornerRound(this) / 100f) * dp(24))
+        val edgeOn = ThemePrefs.getEdgeLight(this)
+        val edgeColor = if (edgeOn) Color.argb(200, Color.red(accentGlass), Color.green(accentGlass), Color.blue(accentGlass)) else null
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(36), dp(20), dp(32))
@@ -99,14 +105,24 @@ class MainActivity : Activity() {
             text = "Charge monitor"; textSize = 22f; setTypeface(null, Typeface.BOLD)
             setTextColor(textColorMain)
         })
+
+        val headerTile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            val lp = LinearLayout.LayoutParams(-1, -2)
+            lp.topMargin = dp(16); lp.bottomMargin = dp(10)
+            layoutParams = lp
+            if (useAppGlass) background = GlassDrawable.make(tintColor, tileAlpha, cornerDp, edgeColor)
+        }
         timeView = TextView(this).apply {
             textSize = 42f; setTypeface(null, Typeface.BOLD)
-            setTextColor(accentGlass); setPadding(0, dp(20), 0, 0)
+            setTextColor(accentGlass)
         }
         subView = TextView(this).apply {
-            textSize = 15f; setTextColor(textColorMuted); setPadding(0, 0, 0, dp(20))
+            textSize = 15f; setTextColor(textColorMuted); setPadding(0, dp(6), 0, 0)
         }
-        root.addView(timeView); root.addView(subView)
+        headerTile.addView(timeView); headerTile.addView(subView)
+        root.addView(headerTile)
 
         listOf(
             "Tablet", "Battery level", "Charging", "Charging speed", "Temperature",
@@ -115,7 +131,11 @@ class MainActivity : Activity() {
         ).forEach { label ->
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(0, dp(10), 0, dp(10))
+                setPadding(dp(14), dp(10), dp(14), dp(10))
+                val lp = LinearLayout.LayoutParams(-1, -2)
+                lp.bottomMargin = dp(8)
+                layoutParams = lp
+                if (useAppGlass) background = GlassDrawable.make(tintColor, tileAlpha, cornerDp * 0.6f, null)
             }
             line.addView(TextView(this).apply {
                 text = label; textSize = 15f; setTextColor(textColorMuted)
@@ -130,7 +150,7 @@ class MainActivity : Activity() {
         }
 
         root.addView(TextView(this).apply {
-            text = "⚙  Settings"; textSize = 16f; setTypeface(null, Typeface.BOLD)
+            text = "\u2699  Settings"; textSize = 16f; setTypeface(null, Typeface.BOLD)
             setTextColor(accentGlass)
             setPadding(0, dp(24), 0, dp(10))
             setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
@@ -156,29 +176,6 @@ class MainActivity : Activity() {
             } else {
                 container.setBackgroundColor(ThemePrefs.appColors(this)[0])
             }
-
-            val style = ThemePrefs.getGlassStyle(this)
-            val intensity = ThemePrefs.getGlassIntensity(this)
-            val baseAlpha = ThemePrefs.GLASS_STYLE_BASE_ALPHA[style]
-            val alpha = ((baseAlpha * intensity) / 40f).roundToInt().coerceIn(15, 220)
-            val tintColor = if (ThemePrefs.getColoredGlass(this)) accentGlass else Color.WHITE
-            val cornerDp = dp(8) + ((ThemePrefs.getCornerRound(this) / 100f) * dp(32))
-            val edgeOn = ThemePrefs.getEdgeLight(this)
-
-            // Base tinted glass panel
-            val base = GradientDrawable().apply {
-                setColor(Color.argb(alpha, Color.red(tintColor), Color.green(tintColor), Color.blue(tintColor)))
-                cornerRadius = cornerDp
-                if (edgeOn) setStroke(dp(3), Color.argb(200, Color.red(accentGlass), Color.green(accentGlass), Color.blue(accentGlass)))
-                else setStroke(dp(1), Color.argb(90, 255, 255, 255))
-            }
-            // Diagonal highlight for a curved-glass look
-            val highlight = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.argb(90, 255, 255, 255), Color.argb(0, 255, 255, 255), Color.argb(40, 0, 0, 0))
-            ).apply { cornerRadius = cornerDp }
-
-            root.background = LayerDrawable(arrayOf(base, highlight))
 
             val scroll = ScrollView(this).apply { addView(root) }
             container.addView(scroll, FrameLayout.LayoutParams(-1, -1))
@@ -229,7 +226,7 @@ class MainActivity : Activity() {
             if (!charging) "Not charging"
             else if (watts != null && ma != null) String.format("%.1f W (%d mA)", watts, ma.roundToInt())
             else na
-        rows["Temperature"]?.text = if (tempRaw != Int.MIN_VALUE) String.format("%.1f °C", tempRaw / 10f) else na
+        rows["Temperature"]?.text = if (tempRaw != Int.MIN_VALUE) String.format("%.1f \u00b0C", tempRaw / 10f) else na
         rows["Voltage"]?.text = if (mv > 0) String.format("%.2f V", mv / 1000f) else na
         rows["Capacity now"]?.text = "Not shown (unreliable on this tablet)"
         rows["Original capacity"]?.text = "" + designMah.roundToInt() + " mAh"
@@ -258,7 +255,7 @@ class MainActivity : Activity() {
             val slowFactor = if (pct >= 80f) 0.7 else 0.4
             val hours = (fastPct / 100.0 * capacityForTime) / ma + (slowPct / 100.0 * capacityForTime) / (ma * slowFactor)
             val m = max(1, (hours * 60).roundToInt())
-            timeView.text = "⚡ " + (if (m >= 60) "" + (m / 60) + " h " + (m % 60) + " min" else "" + m + " min")
+            timeView.text = "\u26a1 " + (if (m >= 60) "" + (m / 60) + " h " + (m % 60) + " min" else "" + m + " min")
             val doneAt = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
                 .format(java.util.Date(System.currentTimeMillis() + m * 60000L))
             subView.text = "Full around " + doneAt
