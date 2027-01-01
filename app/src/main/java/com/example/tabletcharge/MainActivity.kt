@@ -123,6 +123,8 @@ class MainActivity : Activity() {
         timeView = TextView(this).apply {
             textSize = 42f; setTypeface(null, Typeface.BOLD)
             setTextColor(accentGlass)
+            // Soft glow behind the time text, in the same accent color.
+            setShadowLayer(dp(14).toFloat(), 0f, 0f, Color.argb(160, Color.red(accentGlass), Color.green(accentGlass), Color.blue(accentGlass)))
         }
         subView = TextView(this).apply {
             textSize = 15f; setTextColor(textColorMuted); setPadding(0, dp(6), 0, 0)
@@ -130,8 +132,7 @@ class MainActivity : Activity() {
         headerTile.addView(timeView); headerTile.addView(subView)
         root.addView(headerTile)
 
-        // Compact chip row: two small bars sized to their own text, side by side —
-        // matching the Tablet row's look instead of one full-width bar per item.
+        // Compact chips, with real space between label and value so they don't touch.
         listOf(
             "Tablet", "Battery level", "Charging", "Charging speed", "Temperature",
             "Voltage", "Capacity now", "Original capacity", "Battery health",
@@ -141,20 +142,20 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 val lp = LinearLayout.LayoutParams(-2, -2)
-                lp.bottomMargin = dp(8)
+                lp.bottomMargin = dp(14)
                 layoutParams = lp
             }
             line.addView(TextView(this).apply {
                 text = label; textSize = 14f; setTextColor(textColorMuted)
-                setPadding(dp(12), dp(8), dp(12), dp(8))
+                setPadding(dp(14), dp(10), dp(14), dp(10))
                 if (useAppGlass) background = GlassDrawable.make(tintColor, tileAlpha, cornerDp * 0.5f, null)
             })
             val v = TextView(this).apply {
                 textSize = 14f; setTypeface(null, Typeface.BOLD)
                 setTextColor(textColorMain)
-                setPadding(dp(12), dp(8), dp(12), dp(8))
+                setPadding(dp(14), dp(10), dp(14), dp(10))
                 val lp = LinearLayout.LayoutParams(-2, -2)
-                lp.marginStart = dp(6)
+                lp.marginStart = dp(18)
                 layoutParams = lp
                 if (useAppGlass) background = GlassDrawable.make(tintColor, tileAlpha, cornerDp * 0.5f, null)
             }
@@ -169,7 +170,10 @@ class MainActivity : Activity() {
 
         if (useAppGlass) {
             val container = FrameLayout(this)
-            val bgView = LiquidBackgroundView(this).apply { setPalette(ThemePrefs.appColors(this@MainActivity)) }
+            val bgView = LiquidBackgroundView(this).apply {
+                setPalette(ThemePrefs.appColors(this@MainActivity))
+                setGradientStyle(ThemePrefs.getGradientStyleApp(this@MainActivity))
+            }
             if (ThemePrefs.getAnimatedBg(this)) {
                 liquid = bgView
                 container.addView(bgView, FrameLayout.LayoutParams(-1, -1))
