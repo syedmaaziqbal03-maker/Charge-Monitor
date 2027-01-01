@@ -4,15 +4,18 @@ import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ViewGroup
+import android.widget.CompoundButton
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 
-// A small rectangle representing the screen. Drag the dot to set the panel's position.
 class PositionPickerView(private val activity: SettingsActivity) : FrameLayout(activity) {
     private val dot = android.view.View(activity)
 
@@ -59,67 +62,12 @@ class SettingsActivity : Activity() {
             setPadding(0, 0, 0, dp(24))
         })
 
-        // --- App's own theme ---
-        fun sectionTitleLocal(text: String, topPad: Int) {
-            root.addView(TextView(this).apply {
-                this.text = text; textSize = 16f; setTypeface(null, Typeface.BOLD)
-                setPadding(0, dp(topPad), 0, dp(10))
-            })
-        }
-        fun makeOptionRowLocal(label: String, isSelected: Boolean, onClick: () -> Unit): TextView {
-            return TextView(this).apply {
-                text = (if (isSelected) "✓  " else "    ") + label
-                textSize = 16f
-                setTextColor(if (isSelected) Color.parseColor("#14806B") else Color.DKGRAY)
-                setTypeface(null, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
-                setPadding(dp(4), dp(14), dp(4), dp(14))
-                gravity = Gravity.CENTER_VERTICAL
-                setOnClickListener { onClick() }
-            }
-        }
-
-        sectionTitleLocal("App theme", 0)
-        val appThemeList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(appThemeList)
-        fun redrawAppThemes() {
-            appThemeList.removeAllViews()
-            val current = ThemePrefs.getAppThemeIndex(this)
-            ThemePrefs.THEMES.forEachIndexed { index, pair ->
-                appThemeList.addView(makeOptionRowLocal(pair.first, index == current) {
-                    ThemePrefs.setAppThemeIndex(this, index); redrawAppThemes()
-                })
-            }
-        }
-        redrawAppThemes()
-
-        sectionTitleLocal("App liquid glass background", 28)
-        val appGlassRow = TextView(this)
-        fun redrawAppGlass() {
-            val on = ThemePrefs.getAppGlass(this)
-            appGlassRow.text = if (on) "✓  On  (restart the app after changing this)" else "     Off  (plain white background)"
-            appGlassRow.setTextColor(if (on) Color.parseColor("#14806B") else Color.DKGRAY)
-            appGlassRow.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
-        }
-        appGlassRow.apply {
-            textSize = 16f
-            setPadding(dp(4), dp(14), dp(4), dp(14))
-            gravity = Gravity.CENTER_VERTICAL
-            setOnClickListener {
-                ThemePrefs.setAppGlass(this@SettingsActivity, !ThemePrefs.getAppGlass(this@SettingsActivity))
-                redrawAppGlass()
-            }
-        }
-        redrawAppGlass()
-        root.addView(appGlassRow)
-
-        // --- Screen saver settings below ---
         fun sectionTitle(text: String, topPad: Int = 28) {
             root.addView(TextView(this).apply {
                 this.text = text; textSize = 16f; setTypeface(null, Typeface.BOLD)
                 setPadding(0, dp(topPad), 0, dp(10))
             })
         }
-
         fun makeOptionRow(label: String, isSelected: Boolean, onClick: () -> Unit): TextView {
             return TextView(this).apply {
                 text = (if (isSelected) "✓  " else "    ") + label
@@ -131,7 +79,162 @@ class SettingsActivity : Activity() {
                 setOnClickListener { onClick() }
             }
         }
+        fun makeSwitch(label: String, getValue: () -> Boolean, setValue: (Boolean) -> Unit): LinearLayout {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(4), dp(10), dp(4), dp(10))
+            }
+            row.addView(TextView(this).apply {
+                text = label; textSize = 15f
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            })
+            row.addView(Switch(this).apply {
+                isChecked = getValue()
+                setOnCheckedChangeListener { _: CompoundButton, checked: Boolean -> setValue(checked) }
+            })
+            return row
+        }
+        fun makeSlider(label: String, getValue: () -> Int, setValue: (Int) -> Unit): LinearLayout {
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(8), 0, dp(4))
+            }
+            box.addView(TextView(this).apply { text = label; textSize = 15f })
+            box.addView(SeekBar(this).apply {
+                max = 100
+                progress = getValue()
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) setValue(p) }
+                    override fun onStartTrackingTouch(sb: SeekBar?) {}
+                    override fun onStopTrackingTouch(sb: SeekBar?) {}
+                })
+            })
+            return box
+        }
 
+        // --- App theme (background) ---
+        sectionTitle("App background theme", 0)
+        val appThemeList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(appThemeList)
+        fun redrawAppThemes() {
+            appThemeList.removeAllViews()
+            val current = ThemePrefs.getAppThemeIndex(this)
+            ThemePrefs.THEMES.forEachIndexed { index, pair ->
+                appThemeList.addView(makeOptionRow(pair.first, index == current) {
+                    ThemePrefs.setAppThemeIndex(this, index); redrawAppThemes()
+                })
+            }
+        }
+        redrawAppThemes()
+
+        // --- Liquid glass master toggle ---
+        sectionTitle("Liquid glass on main screen")
+        val masterRow = TextView(this)
+        fun redrawMaster() {
+            val on = ThemePrefs.getAppGlass(this)
+            masterRow.text = if (on) "✓  On  (restart the app after changing this)" else "     Off  (plain white background)"
+            masterRow.setTextColor(if (on) Color.parseColor("#14806B") else Color.DKGRAY)
+            masterRow.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
+        }
+        masterRow.apply {
+            textSize = 16f
+            setPadding(dp(4), dp(14), dp(4), dp(14))
+            setOnClickListener {
+                ThemePrefs.setAppGlass(this@SettingsActivity, !ThemePrefs.getAppGlass(this@SettingsActivity))
+                redrawMaster()
+            }
+        }
+        redrawMaster()
+        root.addView(masterRow)
+
+        // --- Accent color swatches ---
+        sectionTitle("Glass accent color")
+        val swatchRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        root.addView(swatchRow)
+        fun redrawSwatches() {
+            swatchRow.removeAllViews()
+            val current = ThemePrefs.getAccentIndex(this)
+            ThemePrefs.ACCENT_COLORS.forEachIndexed { index, color ->
+                val size = dp(40)
+                val circle = android.widget.ImageView(this).apply {
+                    val d = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(color)
+                        if (index == current) setStroke(dp(3), Color.WHITE) else setStroke(dp(1), Color.LTGRAY)
+                    }
+                    background = d
+                    val lp = LinearLayout.LayoutParams(size, size)
+                    lp.marginEnd = dp(10)
+                    layoutParams = lp
+                    setOnClickListener {
+                        ThemePrefs.setAccentIndex(this@SettingsActivity, index)
+                        redrawSwatches()
+                    }
+                }
+                swatchRow.addView(circle)
+            }
+        }
+        redrawSwatches()
+
+        // --- Glass style ---
+        sectionTitle("Glass style")
+        val styleRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        root.addView(styleRow)
+        fun redrawStyles() {
+            styleRow.removeAllViews()
+            val current = ThemePrefs.getGlassStyle(this)
+            ThemePrefs.GLASS_STYLE_NAMES.forEachIndexed { index, name ->
+                val btn = TextView(this).apply {
+                    text = name; textSize = 14f; gravity = Gravity.CENTER
+                    setTextColor(if (index == current) Color.WHITE else Color.DKGRAY)
+                    setBackgroundColor(if (index == current) Color.parseColor("#14806B") else Color.parseColor("#EEEEEE"))
+                    setPadding(dp(10), dp(12), dp(10), dp(12))
+                    val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    lp.marginEnd = if (index < ThemePrefs.GLASS_STYLE_NAMES.size - 1) dp(6) else 0
+                    layoutParams = lp
+                    setOnClickListener {
+                        ThemePrefs.setGlassStyle(this@SettingsActivity, index); redrawStyles()
+                    }
+                }
+                styleRow.addView(btn)
+            }
+        }
+        redrawStyles()
+
+        // --- Sliders ---
+        root.addView(makeSlider("Liquid glass intensity",
+            { ThemePrefs.getGlassIntensity(this) }, { ThemePrefs.setGlassIntensity(this, it) }))
+        root.addView(makeSlider("Corner roundness",
+            { ThemePrefs.getCornerRound(this) }, { ThemePrefs.setCornerRound(this, it) }))
+        root.addView(makeSlider("Background blur (Android 12+)",
+            { ThemePrefs.getBgBlur(this) }, { ThemePrefs.setBgBlur(this, it) }))
+
+        // --- Toggles ---
+        root.addView(makeSwitch("Coloured glass (tint with accent)",
+            { ThemePrefs.getColoredGlass(this) }, { ThemePrefs.setColoredGlass(this, it) }))
+        root.addView(makeSwitch("Animated liquid background",
+            { ThemePrefs.getAnimatedBg(this) }, { ThemePrefs.setAnimatedBg(this, it) }))
+        root.addView(makeSwitch("Edge lighting (glow around panel)",
+            { ThemePrefs.getEdgeLight(this) }, { ThemePrefs.setEdgeLight(this, it) }))
+
+        root.addView(TextView(this).apply {
+            text = "Reset glass to defaults"
+            textSize = 15f; setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#14806B"))
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = dp(20)
+            layoutParams = lp
+            setOnClickListener {
+                ThemePrefs.resetGlassDefaults(this@SettingsActivity)
+                redrawSwatches(); redrawStyles()
+            }
+        })
+
+        // --- Screen saver settings (unchanged) ---
         sectionTitle("Screen saver theme")
         val themeList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(themeList)
@@ -146,7 +249,6 @@ class SettingsActivity : Activity() {
         }
         redrawThemes()
 
-        // --- Animation speed ---
         sectionTitle("Animation speed")
         val speedList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(speedList)
@@ -161,7 +263,6 @@ class SettingsActivity : Activity() {
         }
         redrawSpeeds()
 
-        // --- Liquid glass toggle (screen saver) ---
         sectionTitle("Screen saver liquid glass effect")
         val glassRow = TextView(this)
         fun redrawGlass() {
@@ -182,7 +283,6 @@ class SettingsActivity : Activity() {
         redrawGlass()
         root.addView(glassRow)
 
-        // --- Size ---
         sectionTitle("Panel size")
         val sizeList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(sizeList)
@@ -197,7 +297,6 @@ class SettingsActivity : Activity() {
         }
         redrawSizes()
 
-        // --- Custom position (drag anywhere) ---
         sectionTitle("Panel position (drag the dot)")
         val picker = PositionPickerView(this)
         root.addView(picker, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(220)))
@@ -207,7 +306,6 @@ class SettingsActivity : Activity() {
             setPadding(0, dp(8), 0, 0)
         })
 
-        // --- Rotation ---
         sectionTitle("Rotate text")
         val rotationValue = TextView(this).apply {
             textSize = 16f; setTypeface(null, Typeface.BOLD)
@@ -247,7 +345,7 @@ class SettingsActivity : Activity() {
         })
 
         root.addView(TextView(this).apply {
-            text = "The screen saver settings above apply to Charge Monitor as a screen saver. " +
+            text = "The screen saver settings above apply when Charge Monitor is set as your tablet's screen saver. " +
                 "Turn it on in your tablet's Settings → Display → Screen saver → While charging."
             textSize = 13f; setTextColor(Color.GRAY)
             setPadding(0, dp(28), 0, 0)
