@@ -4,7 +4,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.BlurMaskFilter
 import android.graphics.Color
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.BatteryManager
@@ -81,7 +84,7 @@ class MainActivity : Activity() {
 
     private fun buildUi() {
         val useAppGlass = ThemePrefs.getAppGlass(this)
-        val accent = if (useAppGlass) ThemePrefs.appAccent(this) else Color.parseColor("#14806B")
+        val accentGlass = if (useAppGlass) ThemePrefs.accentColorPicked(this) else Color.parseColor("#14806B")
         val textColorMain = if (useAppGlass) Color.WHITE else Color.BLACK
         val textColorMuted = if (useAppGlass) Color.LTGRAY else Color.GRAY
 
@@ -95,7 +98,7 @@ class MainActivity : Activity() {
         })
         timeView = TextView(this).apply {
             textSize = 42f; setTypeface(null, Typeface.BOLD)
-            setTextColor(accent); setPadding(0, dp(20), 0, 0)
+            setTextColor(accentGlass); setPadding(0, dp(20), 0, 0)
         }
         subView = TextView(this).apply {
             textSize = 15f; setTextColor(textColorMuted); setPadding(0, 0, 0, dp(20))
@@ -125,7 +128,7 @@ class MainActivity : Activity() {
 
         root.addView(TextView(this).apply {
             text = "⚙  Settings"; textSize = 16f; setTypeface(null, Typeface.BOLD)
-            setTextColor(accent)
+            setTextColor(accentGlass)
             setPadding(0, dp(24), 0, dp(10))
             setOnClickListener {
                 startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
@@ -139,15 +142,40 @@ class MainActivity : Activity() {
         })
 
         if (useAppGlass) {
-            // Moving color background with a frosted panel holding all the content.
             val container = FrameLayout(this)
-            val bg = LiquidBackgroundView(this).apply { setPalette(ThemePrefs.appColors(this@MainActivity)) }
-            liquid = bg
-            container.addView(bg, FrameLayout.LayoutParams(-1, -1))
+            val bgView = LiquidBackgroundView(this).apply { setPalette(ThemePrefs.appColors(this@MainActivity)) }
+
+            if (ThemePrefs.getAnimatedBg(this)) {
+                liquid = bgView
+                container.addView(bgView, FrameLayout.LayoutParams(-1, -1))
+                if (Build.VERSION.SDK_INT >= 31) {
+                    val blurPx = (ThemePrefs.getBgBlur(this) / 100f) * dp(20)
+                    if (blurPx > 0.5f) {
+                        bgView.setRenderEffect(RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP))
+                    }
+                }
+            } else {
+                container.setBackgroundColor(ThemePrefs.appColors(this)[0])
+            }
+
+            val style = ThemePrefs.getGlassStyle(this)
+            val intensity = ThemePrefs.getGlassIntensity(this)
+            val baseAlpha = ThemePrefs.GLASS_STYLE_BASE_ALPHA[style]
+            val alpha = ((baseAlpha * intensity) / 40f).roundToInt().coerceIn(15, 220)
+            val tintColor = if (ThemePrefs.getColoredGlass(this)) accentGlass else Color.WHITE
+            val cornerDp = dp(8) + ((ThemePrefs.getCornerRound(this) / 100f) * dp(32))
+            val edgeOn = ThemePrefs.getEdgeLight(this)
 
             root.background = GradientDrawable().apply {
-                setColor(Color.argb(60, 255, 255, 255))
+                setColor(Color.argb(alpha, Color.red(tintColor), Color.green(tintColor), Color.blue(tintColor)))
+                cornerRadius = cornerDp
+                if (edgeOn) {
+                    setStroke(dp(3), Color.argb(200, Color.red(accentGlass), Color.green(accentGlass), Color.blue(accentGlass)))
+                } else {
+                    setStroke(dp(1), Color.argb(90, 255, 255, 255))
+                }
             }
+
             val scroll = ScrollView(this).apply { addView(root) }
             container.addView(scroll, FrameLayout.LayoutParams(-1, -1))
             setContentView(container)
