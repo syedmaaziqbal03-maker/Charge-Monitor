@@ -7,7 +7,9 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.SweepGradient
 import android.view.View
 import android.view.animation.LinearInterpolator
 import kotlin.math.roundToInt
@@ -39,6 +41,10 @@ object ThemePrefs {
     const val KEY_SAVER_CORNER = "saver_glass_corner"
     const val KEY_SAVER_BLUR = "saver_glass_blur"
     const val KEY_SAVER_COLORED_GLASS = "saver_glass_colored"
+    const val KEY_SAVER_SPIN_LIGHTS = "saver_spin_lights"
+
+    const val KEY_GRADIENT_STYLE_APP = "gradient_style_app"
+    const val KEY_GRADIENT_STYLE_SAVER = "gradient_style_saver"
 
     val THEMES = arrayOf(
         "Galaxy"      to intArrayOf(Color.parseColor("#1A0B2E"), Color.parseColor("#2A1240"), Color.parseColor("#8A5CF6"), Color.parseColor("#B07CFF")),
@@ -55,6 +61,7 @@ object ThemePrefs {
     val GLASS_STYLE_NAMES = arrayOf("Clear", "Frosted", "Crystal", "Bubble")
     val GLASS_STYLE_BASE_ALPHA = intArrayOf(25, 60, 45, 70)
     val SIZE_NAMES = arrayOf("Small", "Medium", "Large")
+    val GRADIENT_STYLE_NAMES = arrayOf("Diagonal", "Vertical", "Horizontal", "Radial")
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -150,6 +157,21 @@ object ThemePrefs {
     fun getSaverColoredGlass(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SAVER_COLORED_GLASS, true)
     fun setSaverColoredGlass(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean(KEY_SAVER_COLORED_GLASS, on).apply() }
 
+    fun getSaverSpinLights(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SAVER_SPIN_LIGHTS, false)
+    fun setSaverSpinLights(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean(KEY_SAVER_SPIN_LIGHTS, on).apply() }
+
+    fun getGradientStyleApp(ctx: Context): Int {
+        val i = prefs(ctx).getInt(KEY_GRADIENT_STYLE_APP, 0)
+        return if (i in GRADIENT_STYLE_NAMES.indices) i else 0
+    }
+    fun setGradientStyleApp(ctx: Context, index: Int) { prefs(ctx).edit().putInt(KEY_GRADIENT_STYLE_APP, index).apply() }
+
+    fun getGradientStyleSaver(ctx: Context): Int {
+        val i = prefs(ctx).getInt(KEY_GRADIENT_STYLE_SAVER, 0)
+        return if (i in GRADIENT_STYLE_NAMES.indices) i else 0
+    }
+    fun setGradientStyleSaver(ctx: Context, index: Int) { prefs(ctx).edit().putInt(KEY_GRADIENT_STYLE_SAVER, index).apply() }
+
     fun resetGlassDefaults(ctx: Context) {
         setAccentIndex(ctx, 0); setGlassStyle(ctx, 1); setGlassIntensity(ctx, 40)
         setCornerRound(ctx, 70); setBgBlur(ctx, 70); setColoredGlass(ctx, true)
@@ -157,14 +179,17 @@ object ThemePrefs {
     }
 }
 
+// Moving blurred color blobs over a configurable gradient background.
 class LiquidBackgroundView(context: Context) : View(context) {
     private var palette: IntArray = ThemePrefs.colors(context)
     private var durationMs: Long = ThemePrefs.speedDuration(context)
+    private var gradientStyle: Int = 0
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var t = 0f
     private var animator: ValueAnimator? = null
 
     fun setPalette(colors: IntArray) { palette = colors; invalidate() }
+    fun setGradientStyle(style: Int) { gradientStyle = style; invalidate() }
     fun setSpeedMs(ms: Long) { durationMs = ms; val wasRunning = animator?.isRunning == true; if (wasRunning) { stop(); start() } }
 
     fun start() {
@@ -180,7 +205,12 @@ class LiquidBackgroundView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
-        paint.shader = LinearGradient(0f, 0f, w, h, palette[0], palette[1], Shader.TileMode.CLAMP)
+        paint.shader = when (gradientStyle) {
+            1 -> LinearGradient(0f, 0f, 0f, h, palette[0], palette[1], Shader.TileMode.CLAMP)
+            2 -> LinearGradient(0f, 0f, w, 0f, palette[0], palette[1], Shader.TileMode.CLAMP)
+            3 -> RadialGradient(w / 2f, h / 2f, max(w, h) / 1.3f, palette[0], palette[1], Shader.TileMode.CLAMP)
+            else -> LinearGradient(0f, 0f, w, h, palette[0], palette[1], Shader.TileMode.CLAMP)
+        }
         canvas.drawRect(0f, 0f, w, h, paint)
         val angle = t * 2f * Math.PI.toFloat()
         drawBlob(canvas, w * (0.5f + 0.28f * sin(angle.toDouble()).toFloat()), h * 0.3f, w * 0.55f, palette[2])
@@ -188,10 +218,47 @@ class LiquidBackgroundView(context: Context) : View(context) {
         drawBlob(canvas, w * (0.5f + 0.25f * sin((angle + 4f).toDouble()).toFloat()), h * 0.5f, w * 0.35f, palette[2])
     }
 
+    private fun max(a: Float, b: Float) = if (a > b) a else b
+
     private fun drawBlob(canvas: Canvas, cx: Float, cy: Float, radius: Float, color: Int) {
         val c = Color.argb(80, Color.red(color), Color.green(color), Color.blue(color))
         paint.shader = RadialGradient(cx, cy, radius, c, Color.TRANSPARENT, Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, radius, paint)
+    }
+}
+
+// A rotating glow ring drawn just inside the screen's edges, for the "spinning lights" option.
+class SpinningEdgeLightView(context: Context) : View(context) {
+    private var colors: IntArray = intArrayOf(Color.MAGENTA, Color.CYAN, Color.YELLOW, Color.MAGENTA)
+    private var angle = 0f
+    private var animator: ValueAnimator? = null
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+
+    fun setColors(c: IntArray) { colors = c; invalidate() }
+
+    fun start() {
+        animator = ValueAnimator.ofFloat(0f, 360f).apply {
+            duration = 6000L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener { angle = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+    fun stop() { animator?.cancel() }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat(); val h = height.toFloat()
+        if (w <= 0 || h <= 0) return
+        val strokeWidth = height.coerceAtMost(width) * 0.02f
+        paint.strokeWidth = strokeWidth
+        val sweep = SweepGradient(w / 2f, h / 2f, colors, null)
+        paint.shader = sweep
+        canvas.save()
+        canvas.rotate(angle, w / 2f, h / 2f)
+        val inset = strokeWidth / 2f
+        canvas.drawRect(RectF(inset, inset, w - inset, h - inset), paint)
+        canvas.restore()
     }
 }
 
