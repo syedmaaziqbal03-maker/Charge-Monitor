@@ -71,6 +71,7 @@ class ChargeDreamService : DreamService() {
         }
 
         val accent = ThemePrefs.accent(this)
+        val tintColor = if (ThemePrefs.getSaverColoredGlass(this)) accent else Color.WHITE
         val useGlass = ThemePrefs.getGlass(this)
         val scale = ThemePrefs.sizeScale(this)
         val rotation = ThemePrefs.getRotation(this)
@@ -78,13 +79,11 @@ class ChargeDreamService : DreamService() {
         val cornerPx = dp(8) + ((ThemePrefs.getSaverCorner(this) / 100f) * dp(28))
         val alpha = ((60 * intensity) / 40f).roundToInt().coerceIn(15, 200)
 
-        // Unrotated size first: measure the panel, THEN apply rotation, so the drag position
-        // (stored from an unrotated preview) still lines up with where it visually lands.
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding((dp(32) * scale).toInt(), (dp(32) * scale).toInt(), (dp(32) * scale).toInt(), (dp(32) * scale).toInt())
-            if (useGlass) background = GlassDrawable.make(accent, alpha, cornerPx, null)
+            if (useGlass) background = GlassDrawable.make(tintColor, alpha, cornerPx, null)
         }
         root.addView(TextView(this).apply {
             text = "Charge monitor"; textSize = 20f * scale; setTypeface(null, Typeface.BOLD)
@@ -118,8 +117,6 @@ class ChargeDreamService : DreamService() {
 
         container.addView(root, FrameLayout.LayoutParams(-2, -2))
 
-        // Position using the UNROTATED box, then rotate in place: this keeps the drag-picker's
-        // fractional coordinates meaning the same thing they meant in Settings.
         container.post {
             val px = ThemePrefs.getPosX(this)
             val py = ThemePrefs.getPosY(this)
