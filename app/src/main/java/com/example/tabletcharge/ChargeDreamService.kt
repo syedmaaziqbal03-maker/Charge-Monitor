@@ -23,6 +23,7 @@ class ChargeDreamService : DreamService() {
     private lateinit var bm: BatteryManager
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var liquid: LiquidBackgroundView
+    private var spinLights: SpinningEdgeLightView? = null
     private lateinit var timeView: TextView
     private lateinit var subView: TextView
     private val rows = LinkedHashMap<String, TextView>()
@@ -47,12 +48,14 @@ class ChargeDreamService : DreamService() {
         super.onDreamingStarted()
         handler.post(ticker)
         liquid.start()
+        spinLights?.start()
     }
 
     override fun onDreamingStopped() {
         super.onDreamingStopped()
         handler.removeCallbacks(ticker)
         liquid.stop()
+        spinLights?.stop()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -62,6 +65,7 @@ class ChargeDreamService : DreamService() {
         liquid = LiquidBackgroundView(this).apply {
             setPalette(ThemePrefs.colors(this@ChargeDreamService))
             setSpeedMs(ThemePrefs.speedDuration(this@ChargeDreamService))
+            setGradientStyle(ThemePrefs.getGradientStyleSaver(this@ChargeDreamService))
         }
         container.addView(liquid, FrameLayout.LayoutParams(-1, -1))
 
@@ -79,6 +83,14 @@ class ChargeDreamService : DreamService() {
         val cornerPx = dp(8) + ((ThemePrefs.getSaverCorner(this) / 100f) * dp(28))
         val alpha = ((60 * intensity) / 40f).roundToInt().coerceIn(15, 200)
 
+        if (ThemePrefs.getSaverSpinLights(this)) {
+            val ring = SpinningEdgeLightView(this).apply {
+                setColors(ThemePrefs.colors(this@ChargeDreamService).sliceArray(2..3) + ThemePrefs.colors(this@ChargeDreamService)[2])
+            }
+            spinLights = ring
+            container.addView(ring, FrameLayout.LayoutParams(-1, -1))
+        }
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -93,6 +105,7 @@ class ChargeDreamService : DreamService() {
             textSize = 52f * scale; setTypeface(null, Typeface.BOLD)
             setTextColor(accent); gravity = Gravity.CENTER
             setPadding(0, (dp(20) * scale).toInt(), 0, 0)
+            setShadowLayer(dp(16).toFloat(), 0f, 0f, Color.argb(170, Color.red(accent), Color.green(accent), Color.blue(accent)))
         }
         subView = TextView(this).apply {
             textSize = 16f * scale; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER
