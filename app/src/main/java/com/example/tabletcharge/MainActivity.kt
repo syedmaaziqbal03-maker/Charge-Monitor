@@ -101,10 +101,23 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(36), dp(20), dp(32))
         }
-        root.addView(TextView(this).apply {
+
+        // Title row with Settings moved to the top-right corner.
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        headerRow.addView(TextView(this).apply {
             text = "Charge monitor"; textSize = 22f; setTypeface(null, Typeface.BOLD)
             setTextColor(textColorMain)
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         })
+        headerRow.addView(TextView(this).apply {
+            text = "\u2699 Settings"; textSize = 13f
+            setTextColor(accentGlass)
+            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
+        })
+        root.addView(headerRow)
 
         val headerTile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -148,13 +161,6 @@ class MainActivity : Activity() {
             }
             line.addView(v); rows[label] = v; root.addView(line)
         }
-
-        root.addView(TextView(this).apply {
-            text = "\u2699  Settings"; textSize = 16f; setTypeface(null, Typeface.BOLD)
-            setTextColor(accentGlass)
-            setPadding(0, dp(24), 0, dp(10))
-            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
-        })
 
         root.addView(TextView(this).apply {
             text = "Values come from sensors your tablet reports and may be inaccurate. " +
