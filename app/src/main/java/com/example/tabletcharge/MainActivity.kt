@@ -4,12 +4,12 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.BlurMaskFilter
 import android.graphics.Color
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -33,17 +33,13 @@ class MainActivity : Activity() {
     private lateinit var subView: TextView
     private val rows = LinkedHashMap<String, TextView>()
     private var liquid: LiquidBackgroundView? = null
+    private var builtOnce = false
 
     private val designMah: Double = 5100.0
 
     private val ticker = object : Runnable {
         override fun run() {
-            try {
-                refresh()
-            } catch (e: Throwable) {
-                showError(e)
-                return
-            }
+            try { refresh() } catch (e: Throwable) { showError(e); return }
             handler.postDelayed(this, 2000)
         }
     }
@@ -52,7 +48,6 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         try {
             bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
-            buildUi()
         } catch (e: Throwable) {
             showError(e)
         }
@@ -60,9 +55,17 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (rows.isNotEmpty()) handler.post(ticker)
-        liquid?.start()
+        handler.removeCallbacks(ticker)
+        liquid?.stop()
+        try {
+            rows.clear()
+            buildUi()
+            handler.post(ticker)
+        } catch (e: Throwable) {
+            showError(e)
+        }
     }
+
     override fun onPause() {
         super.onPause()
         handler.removeCallbacks(ticker)
@@ -130,9 +133,7 @@ class MainActivity : Activity() {
             text = "⚙  Settings"; textSize = 16f; setTypeface(null, Typeface.BOLD)
             setTextColor(accentGlass)
             setPadding(0, dp(24), 0, dp(10))
-            setOnClickListener {
-                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
-            }
+            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
         })
 
         root.addView(TextView(this).apply {
@@ -150,9 +151,7 @@ class MainActivity : Activity() {
                 container.addView(bgView, FrameLayout.LayoutParams(-1, -1))
                 if (Build.VERSION.SDK_INT >= 31) {
                     val blurPx = (ThemePrefs.getBgBlur(this) / 100f) * dp(20)
-                    if (blurPx > 0.5f) {
-                        bgView.setRenderEffect(RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP))
-                    }
+                    if (blurPx > 0.5f) bgView.setRenderEffect(RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP))
                 }
             } else {
                 container.setBackgroundColor(ThemePrefs.appColors(this)[0])
@@ -166,15 +165,20 @@ class MainActivity : Activity() {
             val cornerDp = dp(8) + ((ThemePrefs.getCornerRound(this) / 100f) * dp(32))
             val edgeOn = ThemePrefs.getEdgeLight(this)
 
-            root.background = GradientDrawable().apply {
+            // Base tinted glass panel
+            val base = GradientDrawable().apply {
                 setColor(Color.argb(alpha, Color.red(tintColor), Color.green(tintColor), Color.blue(tintColor)))
                 cornerRadius = cornerDp
-                if (edgeOn) {
-                    setStroke(dp(3), Color.argb(200, Color.red(accentGlass), Color.green(accentGlass), Color.blue(accentGlass)))
-                } else {
-                    setStroke(dp(1), Color.argb(90, 255, 255, 255))
-                }
+                if (edgeOn) setStroke(dp(3), Color.argb(200, Color.red(accentGlass), Color.green(accentGlass), Color.blue(accentGlass)))
+                else setStroke(dp(1), Color.argb(90, 255, 255, 255))
             }
+            // Diagonal highlight for a curved-glass look
+            val highlight = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.argb(90, 255, 255, 255), Color.argb(0, 255, 255, 255), Color.argb(40, 0, 0, 0))
+            ).apply { cornerRadius = cornerDp }
+
+            root.background = LayerDrawable(arrayOf(base, highlight))
 
             val scroll = ScrollView(this).apply { addView(root) }
             container.addView(scroll, FrameLayout.LayoutParams(-1, -1))
@@ -182,7 +186,6 @@ class MainActivity : Activity() {
         } else {
             setContentView(ScrollView(this).apply { addView(root) })
         }
-        handler.post(ticker)
     }
 
     private fun refresh() {
@@ -218,7 +221,6 @@ class MainActivity : Activity() {
         }
 
         val capacityForTime = designMah
-
         val na = "Not available"
         rows["Tablet"]?.text = Build.MANUFACTURER + " " + Build.MODEL
         rows["Battery level"]?.text = "" + pct.roundToInt() + "%"
@@ -227,8 +229,7 @@ class MainActivity : Activity() {
             if (!charging) "Not charging"
             else if (watts != null && ma != null) String.format("%.1f W (%d mA)", watts, ma.roundToInt())
             else na
-        rows["Temperature"]?.text =
-            if (tempRaw != Int.MIN_VALUE) String.format("%.1f °C", tempRaw / 10f) else na
+        rows["Temperature"]?.text = if (tempRaw != Int.MIN_VALUE) String.format("%.1f °C", tempRaw / 10f) else na
         rows["Voltage"]?.text = if (mv > 0) String.format("%.2f V", mv / 1000f) else na
         rows["Capacity now"]?.text = "Not shown (unreliable on this tablet)"
         rows["Original capacity"]?.text = "" + designMah.roundToInt() + " mAh"
@@ -255,8 +256,7 @@ class MainActivity : Activity() {
             val fastPct = max(0f, 80f - min(pct, 80f))
             val slowPct = 100f - max(pct, 80f)
             val slowFactor = if (pct >= 80f) 0.7 else 0.4
-            val hours = (fastPct / 100.0 * capacityForTime) / ma +
-                        (slowPct / 100.0 * capacityForTime) / (ma * slowFactor)
+            val hours = (fastPct / 100.0 * capacityForTime) / ma + (slowPct / 100.0 * capacityForTime) / (ma * slowFactor)
             val m = max(1, (hours * 60).roundToInt())
             timeView.text = "⚡ " + (if (m >= 60) "" + (m / 60) + " h " + (m % 60) + " min" else "" + m + " min")
             val doneAt = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
