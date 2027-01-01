@@ -21,9 +21,18 @@ object ThemePrefs {
     const val KEY_ROTATION = "panel_rotation"
     const val KEY_SIZE = "panel_size"
 
-    // Separate keys for the app's own screen (not the screen saver).
     const val KEY_APP_THEME = "app_theme_index"
     const val KEY_APP_GLASS = "app_liquid_glass"
+
+    // New detailed glass controls for the app's own screen.
+    const val KEY_ACCENT_INDEX = "accent_index"
+    const val KEY_GLASS_STYLE = "glass_style"
+    const val KEY_GLASS_INTENSITY = "glass_intensity"
+    const val KEY_CORNER_ROUND = "glass_corner"
+    const val KEY_BG_BLUR = "glass_blur"
+    const val KEY_COLORED_GLASS = "glass_colored"
+    const val KEY_ANIMATED_BG = "glass_animated_bg"
+    const val KEY_EDGE_LIGHT = "glass_edge_light"
 
     val THEMES = arrayOf(
         "Teal & Blue"   to intArrayOf(Color.parseColor("#102A43"), Color.parseColor("#0B2E2A"), Color.parseColor("#14806B"), Color.parseColor("#2FD0B0")),
@@ -38,75 +47,105 @@ object ThemePrefs {
     val SIZE_NAMES = arrayOf("Small", "Medium", "Large")
     val SIZE_SCALES = floatArrayOf(0.75f, 1.0f, 1.3f)
 
-    // --- Screen saver theme ---
+    val ACCENT_COLORS = intArrayOf(
+        Color.parseColor("#8A5CF6"), Color.parseColor("#3FA9F5"), Color.parseColor("#3FD6B0"),
+        Color.parseColor("#F5A623"), Color.parseColor("#2ECC71"), Color.parseColor("#F5A3A3"),
+        Color.parseColor("#8FA3F5"), Color.parseColor("#C9C9C9")
+    )
+    val GLASS_STYLE_NAMES = arrayOf("Clear", "Frosted", "Crystal", "Bubble")
+    val GLASS_STYLE_BASE_ALPHA = intArrayOf(25, 60, 45, 70)
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
     fun getIndex(ctx: Context): Int {
-        val i = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_THEME, 0)
+        val i = prefs(ctx).getInt(KEY_THEME, 0)
         return if (i in THEMES.indices) i else 0
     }
-    fun setIndex(ctx: Context, index: Int) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_THEME, index).apply()
-    }
+    fun setIndex(ctx: Context, index: Int) { prefs(ctx).edit().putInt(KEY_THEME, index).apply() }
     fun colors(ctx: Context): IntArray = THEMES[getIndex(ctx)].second
     fun accent(ctx: Context): Int = colors(ctx)[3]
 
     fun getSpeedIndex(ctx: Context): Int {
-        val i = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_SPEED, 1)
+        val i = prefs(ctx).getInt(KEY_SPEED, 1)
         return if (i in SPEED_NAMES.indices) i else 1
     }
-    fun setSpeedIndex(ctx: Context, index: Int) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_SPEED, index).apply()
-    }
+    fun setSpeedIndex(ctx: Context, index: Int) { prefs(ctx).edit().putInt(KEY_SPEED, index).apply() }
     fun speedDuration(ctx: Context): Long = SPEED_DURATIONS_MS[getSpeedIndex(ctx)]
 
-    fun getGlass(ctx: Context): Boolean =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_GLASS, true)
-    fun setGlass(ctx: Context, on: Boolean) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_GLASS, on).apply()
-    }
+    fun getGlass(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_GLASS, true)
+    fun setGlass(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean(KEY_GLASS, on).apply() }
 
-    fun getPosX(ctx: Context): Float =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getFloat(KEY_POS_X, 0.5f)
-    fun getPosY(ctx: Context): Float =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getFloat(KEY_POS_Y, 0.5f)
+    fun getPosX(ctx: Context): Float = prefs(ctx).getFloat(KEY_POS_X, 0.5f)
+    fun getPosY(ctx: Context): Float = prefs(ctx).getFloat(KEY_POS_Y, 0.5f)
     fun setPosition(ctx: Context, x: Float, y: Float) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putFloat(KEY_POS_X, x.coerceIn(0f, 1f))
-            .putFloat(KEY_POS_Y, y.coerceIn(0f, 1f))
-            .apply()
+        prefs(ctx).edit().putFloat(KEY_POS_X, x.coerceIn(0f, 1f)).putFloat(KEY_POS_Y, y.coerceIn(0f, 1f)).apply()
     }
 
-    fun getRotation(ctx: Context): Float =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getFloat(KEY_ROTATION, 0f)
+    fun getRotation(ctx: Context): Float = prefs(ctx).getFloat(KEY_ROTATION, 0f)
     fun setRotation(ctx: Context, degrees: Float) {
         var d = degrees % 360f
         if (d < 0) d += 360f
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putFloat(KEY_ROTATION, d).apply()
+        prefs(ctx).edit().putFloat(KEY_ROTATION, d).apply()
     }
 
     fun getSizeIndex(ctx: Context): Int {
-        val i = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_SIZE, 1)
+        val i = prefs(ctx).getInt(KEY_SIZE, 1)
         return if (i in SIZE_NAMES.indices) i else 1
     }
-    fun setSizeIndex(ctx: Context, index: Int) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_SIZE, index).apply()
-    }
+    fun setSizeIndex(ctx: Context, index: Int) { prefs(ctx).edit().putInt(KEY_SIZE, index).apply() }
     fun sizeScale(ctx: Context): Float = SIZE_SCALES[getSizeIndex(ctx)]
 
-    // --- App's own theme (separate from the screen saver) ---
     fun getAppThemeIndex(ctx: Context): Int {
-        val i = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_APP_THEME, 0)
+        val i = prefs(ctx).getInt(KEY_APP_THEME, 0)
         return if (i in THEMES.indices) i else 0
     }
-    fun setAppThemeIndex(ctx: Context, index: Int) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_APP_THEME, index).apply()
-    }
+    fun setAppThemeIndex(ctx: Context, index: Int) { prefs(ctx).edit().putInt(KEY_APP_THEME, index).apply() }
     fun appColors(ctx: Context): IntArray = THEMES[getAppThemeIndex(ctx)].second
     fun appAccent(ctx: Context): Int = appColors(ctx)[3]
 
-    fun getAppGlass(ctx: Context): Boolean =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_APP_GLASS, false)
-    fun setAppGlass(ctx: Context, on: Boolean) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_APP_GLASS, on).apply()
+    fun getAppGlass(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_APP_GLASS, false)
+    fun setAppGlass(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean(KEY_APP_GLASS, on).apply() }
+
+    fun getAccentIndex(ctx: Context): Int {
+        val i = prefs(ctx).getInt(KEY_ACCENT_INDEX, 0)
+        return if (i in ACCENT_COLORS.indices) i else 0
+    }
+    fun setAccentIndex(ctx: Context, index: Int) { prefs(ctx).edit().putInt(KEY_ACCENT_INDEX, index).apply() }
+    fun accentColorPicked(ctx: Context): Int = ACCENT_COLORS[getAccentIndex(ctx)]
+
+    fun getGlassStyle(ctx: Context): Int {
+        val i = prefs(ctx).getInt(KEY_GLASS_STYLE, 1)
+        return if (i in GLASS_STYLE_NAMES.indices) i else 1
+    }
+    fun setGlassStyle(ctx: Context, index: Int) { prefs(ctx).edit().putInt(KEY_GLASS_STYLE, index).apply() }
+
+    fun getGlassIntensity(ctx: Context): Int = prefs(ctx).getInt(KEY_GLASS_INTENSITY, 40)
+    fun setGlassIntensity(ctx: Context, v: Int) { prefs(ctx).edit().putInt(KEY_GLASS_INTENSITY, v.coerceIn(0, 100)).apply() }
+
+    fun getCornerRound(ctx: Context): Int = prefs(ctx).getInt(KEY_CORNER_ROUND, 70)
+    fun setCornerRound(ctx: Context, v: Int) { prefs(ctx).edit().putInt(KEY_CORNER_ROUND, v.coerceIn(0, 100)).apply() }
+
+    fun getBgBlur(ctx: Context): Int = prefs(ctx).getInt(KEY_BG_BLUR, 70)
+    fun setBgBlur(ctx: Context, v: Int) { prefs(ctx).edit().putInt(KEY_BG_BLUR, v.coerceIn(0, 100)).apply() }
+
+    fun getColoredGlass(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_COLORED_GLASS, true)
+    fun setColoredGlass(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean(KEY_COLORED_GLASS, on).apply() }
+
+    fun getAnimatedBg(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_ANIMATED_BG, true)
+    fun setAnimatedBg(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean(KEY_ANIMATED_BG, on).apply() }
+
+    fun getEdgeLight(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_EDGE_LIGHT, false)
+    fun setEdgeLight(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean(KEY_EDGE_LIGHT, on).apply() }
+
+    fun resetGlassDefaults(ctx: Context) {
+        setAccentIndex(ctx, 0)
+        setGlassStyle(ctx, 1)
+        setGlassIntensity(ctx, 40)
+        setCornerRound(ctx, 70)
+        setBgBlur(ctx, 70)
+        setColoredGlass(ctx, true)
+        setAnimatedBg(ctx, true)
+        setEdgeLight(ctx, false)
     }
 }
 
