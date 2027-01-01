@@ -43,11 +43,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        try {
-            bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
-        } catch (e: Throwable) {
-            showError(e)
-        }
+        try { bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager } catch (e: Throwable) { showError(e) }
     }
 
     override fun onResume() {
@@ -58,9 +54,7 @@ class MainActivity : Activity() {
             rows.clear()
             buildUi()
             handler.post(ticker)
-        } catch (e: Throwable) {
-            showError(e)
-        }
+        } catch (e: Throwable) { showError(e) }
     }
 
     override fun onPause() {
@@ -102,7 +96,6 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(36), dp(20), dp(32))
         }
 
-        // Title row with Settings moved to the top-right corner.
         val headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -137,6 +130,8 @@ class MainActivity : Activity() {
         headerTile.addView(timeView); headerTile.addView(subView)
         root.addView(headerTile)
 
+        // Compact chip row: two small bars sized to their own text, side by side —
+        // matching the Tablet row's look instead of one full-width bar per item.
         listOf(
             "Tablet", "Battery level", "Charging", "Charging speed", "Temperature",
             "Voltage", "Capacity now", "Original capacity", "Battery health",
@@ -144,20 +139,24 @@ class MainActivity : Activity() {
         ).forEach { label ->
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(dp(14), dp(10), dp(14), dp(10))
-                val lp = LinearLayout.LayoutParams(-1, -2)
+                gravity = Gravity.CENTER_VERTICAL
+                val lp = LinearLayout.LayoutParams(-2, -2)
                 lp.bottomMargin = dp(8)
                 layoutParams = lp
-                if (useAppGlass) background = GlassDrawable.make(tintColor, tileAlpha, cornerDp * 0.6f, null)
             }
             line.addView(TextView(this).apply {
-                text = label; textSize = 15f; setTextColor(textColorMuted)
-                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                text = label; textSize = 14f; setTextColor(textColorMuted)
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                if (useAppGlass) background = GlassDrawable.make(tintColor, tileAlpha, cornerDp * 0.5f, null)
             })
             val v = TextView(this).apply {
-                textSize = 15f; setTypeface(null, Typeface.BOLD); gravity = Gravity.END
+                textSize = 14f; setTypeface(null, Typeface.BOLD)
                 setTextColor(textColorMain)
-                layoutParams = LinearLayout.LayoutParams(0, -2, 1.3f)
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                val lp = LinearLayout.LayoutParams(-2, -2)
+                lp.marginStart = dp(6)
+                layoutParams = lp
+                if (useAppGlass) background = GlassDrawable.make(tintColor, tileAlpha, cornerDp * 0.5f, null)
             }
             line.addView(v); rows[label] = v; root.addView(line)
         }
@@ -171,7 +170,6 @@ class MainActivity : Activity() {
         if (useAppGlass) {
             val container = FrameLayout(this)
             val bgView = LiquidBackgroundView(this).apply { setPalette(ThemePrefs.appColors(this@MainActivity)) }
-
             if (ThemePrefs.getAnimatedBg(this)) {
                 liquid = bgView
                 container.addView(bgView, FrameLayout.LayoutParams(-1, -1))
@@ -182,7 +180,6 @@ class MainActivity : Activity() {
             } else {
                 container.setBackgroundColor(ThemePrefs.appColors(this)[0])
             }
-
             val scroll = ScrollView(this).apply { addView(root) }
             container.addView(scroll, FrameLayout.LayoutParams(-1, -1))
             setContentView(container)
