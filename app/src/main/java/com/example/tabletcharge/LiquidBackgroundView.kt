@@ -35,12 +35,11 @@ object ThemePrefs {
     const val KEY_ANIMATED_BG = "glass_animated_bg"
     const val KEY_EDGE_LIGHT = "glass_edge_light"
 
-    // Screen-saver-side glass controls (separate from the app's own glass controls above)
     const val KEY_SAVER_INTENSITY = "saver_glass_intensity"
     const val KEY_SAVER_CORNER = "saver_glass_corner"
     const val KEY_SAVER_BLUR = "saver_glass_blur"
+    const val KEY_SAVER_COLORED_GLASS = "saver_glass_colored"
 
-    // 8 gradient-style themes: [deep background, mid, accent A, accent B]
     val THEMES = arrayOf(
         "Galaxy"      to intArrayOf(Color.parseColor("#1A0B2E"), Color.parseColor("#2A1240"), Color.parseColor("#8A5CF6"), Color.parseColor("#B07CFF")),
         "Sky"         to intArrayOf(Color.parseColor("#05263A"), Color.parseColor("#0B3A55"), Color.parseColor("#3FA9F5"), Color.parseColor("#7FD3FF")),
@@ -59,7 +58,6 @@ object ThemePrefs {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    // --- Screen saver theme (supports both tap-swatch index and a continuous slider) ---
     fun getIndex(ctx: Context): Int {
         val i = prefs(ctx).getInt(KEY_THEME, 0)
         return if (i in THEMES.indices) i else 0
@@ -68,16 +66,6 @@ object ThemePrefs {
     fun colors(ctx: Context): IntArray = THEMES[getIndex(ctx)].second
     fun accent(ctx: Context): Int = colors(ctx)[2]
 
-    fun getThemeSliderPct(ctx: Context): Int {
-        val idx = getIndex(ctx)
-        return ((idx * 100f) / (THEMES.size - 1)).roundToInt()
-    }
-    fun setThemeSliderPct(ctx: Context, pct: Int) {
-        val idx = ((pct.coerceIn(0, 100) / 100f) * (THEMES.size - 1)).roundToInt()
-        setIndex(ctx, idx)
-    }
-
-    // Speed as a single 0-100 slider: 0 = slowest (30s per loop), 100 = fastest (6s per loop).
     fun getSpeedPct(ctx: Context): Int = prefs(ctx).getInt(KEY_SPEED_PCT, 45)
     fun setSpeedPct(ctx: Context, v: Int) { prefs(ctx).edit().putInt(KEY_SPEED_PCT, v.coerceIn(0, 100)).apply() }
     fun speedDuration(ctx: Context): Long {
@@ -108,7 +96,6 @@ object ThemePrefs {
     fun setSizeIndex(ctx: Context, index: Int) { prefs(ctx).edit().putInt(KEY_SIZE, index).apply() }
     fun sizeScale(ctx: Context): Float = floatArrayOf(0.75f, 1.0f, 1.3f)[getSizeIndex(ctx)]
 
-    // --- App theme ---
     fun getAppThemeIndex(ctx: Context): Int {
         val i = prefs(ctx).getInt(KEY_APP_THEME, 0)
         return if (i in THEMES.indices) i else 0
@@ -116,15 +103,6 @@ object ThemePrefs {
     fun setAppThemeIndex(ctx: Context, index: Int) { prefs(ctx).edit().putInt(KEY_APP_THEME, index).apply() }
     fun appColors(ctx: Context): IntArray = THEMES[getAppThemeIndex(ctx)].second
     fun appAccent(ctx: Context): Int = appColors(ctx)[2]
-
-    fun getAppThemeSliderPct(ctx: Context): Int {
-        val idx = getAppThemeIndex(ctx)
-        return ((idx * 100f) / (THEMES.size - 1)).roundToInt()
-    }
-    fun setAppThemeSliderPct(ctx: Context, pct: Int) {
-        val idx = ((pct.coerceIn(0, 100) / 100f) * (THEMES.size - 1)).roundToInt()
-        setAppThemeIndex(ctx, idx)
-    }
 
     fun getAppGlass(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_APP_GLASS, false)
     fun setAppGlass(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean(KEY_APP_GLASS, on).apply() }
@@ -160,7 +138,6 @@ object ThemePrefs {
     fun getEdgeLight(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_EDGE_LIGHT, false)
     fun setEdgeLight(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean(KEY_EDGE_LIGHT, on).apply() }
 
-    // --- Screen saver glass controls (separate sliders from the app's) ---
     fun getSaverIntensity(ctx: Context): Int = prefs(ctx).getInt(KEY_SAVER_INTENSITY, 40)
     fun setSaverIntensity(ctx: Context, v: Int) { prefs(ctx).edit().putInt(KEY_SAVER_INTENSITY, v.coerceIn(0, 100)).apply() }
 
@@ -170,6 +147,9 @@ object ThemePrefs {
     fun getSaverBlur(ctx: Context): Int = prefs(ctx).getInt(KEY_SAVER_BLUR, 0)
     fun setSaverBlur(ctx: Context, v: Int) { prefs(ctx).edit().putInt(KEY_SAVER_BLUR, v.coerceIn(0, 100)).apply() }
 
+    fun getSaverColoredGlass(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SAVER_COLORED_GLASS, true)
+    fun setSaverColoredGlass(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean(KEY_SAVER_COLORED_GLASS, on).apply() }
+
     fun resetGlassDefaults(ctx: Context) {
         setAccentIndex(ctx, 0); setGlassStyle(ctx, 1); setGlassIntensity(ctx, 40)
         setCornerRound(ctx, 70); setBgBlur(ctx, 70); setColoredGlass(ctx, true)
@@ -177,9 +157,7 @@ object ThemePrefs {
     }
 }
 
-// Moving blurred color blobs over a diagonal gradient background.
 class LiquidBackgroundView(context: Context) : View(context) {
-
     private var palette: IntArray = ThemePrefs.colors(context)
     private var durationMs: Long = ThemePrefs.speedDuration(context)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -217,8 +195,6 @@ class LiquidBackgroundView(context: Context) : View(context) {
     }
 }
 
-// Shared helper: builds a layered base+highlight glass drawable, reused for the main screen's
-// per-row tiles, the whole Settings screen, and the screen saver's panel.
 object GlassDrawable {
     fun make(tintColor: Int, alpha: Int, cornerPx: Float, edgeColor: Int?): android.graphics.drawable.Drawable {
         val base = android.graphics.drawable.GradientDrawable().apply {
