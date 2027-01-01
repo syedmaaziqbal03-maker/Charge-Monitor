@@ -1,9 +1,11 @@
 package com.example.tabletcharge
 
 import android.graphics.Color
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.service.dreams.DreamService
@@ -46,6 +48,7 @@ class ChargeDreamService : DreamService() {
         handler.post(ticker)
         liquid.start()
     }
+
     override fun onDreamingStopped() {
         super.onDreamingStopped()
         handler.removeCallbacks(ticker)
@@ -62,23 +65,26 @@ class ChargeDreamService : DreamService() {
         }
         container.addView(liquid, FrameLayout.LayoutParams(-1, -1))
 
+        if (Build.VERSION.SDK_INT >= 31) {
+            val blurPx = (ThemePrefs.getSaverBlur(this) / 100f) * dp(20)
+            if (blurPx > 0.5f) liquid.setRenderEffect(RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP))
+        }
+
         val accent = ThemePrefs.accent(this)
         val useGlass = ThemePrefs.getGlass(this)
         val scale = ThemePrefs.sizeScale(this)
         val rotation = ThemePrefs.getRotation(this)
+        val intensity = ThemePrefs.getSaverIntensity(this)
+        val cornerPx = dp(8) + ((ThemePrefs.getSaverCorner(this) / 100f) * dp(28))
+        val alpha = ((60 * intensity) / 40f).roundToInt().coerceIn(15, 200)
 
+        // Unrotated size first: measure the panel, THEN apply rotation, so the drag position
+        // (stored from an unrotated preview) still lines up with where it visually lands.
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding((dp(32) * scale).toInt(), (dp(32) * scale).toInt(), (dp(32) * scale).toInt(), (dp(32) * scale).toInt())
-            this.rotation = rotation
-            if (useGlass) {
-                background = GradientDrawable().apply {
-                    setColor(Color.argb(55, 255, 255, 255))
-                    cornerRadius = dp(28).toFloat()
-                    setStroke(dp(1), Color.argb(90, 255, 255, 255))
-                }
-            }
+            if (useGlass) background = GlassDrawable.make(accent, alpha, cornerPx, null)
         }
         root.addView(TextView(this).apply {
             text = "Charge monitor"; textSize = 20f * scale; setTypeface(null, Typeface.BOLD)
@@ -112,7 +118,8 @@ class ChargeDreamService : DreamService() {
 
         container.addView(root, FrameLayout.LayoutParams(-2, -2))
 
-        // Position the panel using the saved fraction, once sizes are known.
+        // Position using the UNROTATED box, then rotate in place: this keeps the drag-picker's
+        // fractional coordinates meaning the same thing they meant in Settings.
         container.post {
             val px = ThemePrefs.getPosX(this)
             val py = ThemePrefs.getPosY(this)
@@ -122,6 +129,9 @@ class ChargeDreamService : DreamService() {
             val childH = root.height
             root.x = (px * parentW - childW / 2f).coerceIn(0f, (parentW - childW).coerceAtLeast(0).toFloat())
             root.y = (py * parentH - childH / 2f).coerceIn(0f, (parentH - childH).coerceAtLeast(0).toFloat())
+            root.pivotX = childW / 2f
+            root.pivotY = childH / 2f
+            root.rotation = rotation
         }
 
         setContentView(container)
@@ -152,10 +162,10 @@ class ChargeDreamService : DreamService() {
             if (!charging) "Not charging"
             else if (watts != null && ma != null) String.format("%.1f W", watts)
             else na
-        rows["Temperature"]?.text = if (tempRaw != Int.MIN_VALUE) String.format("%.1f °C", tempRaw / 10f) else na
+        rows["Temperature"]?.text = if (tempRaw != Int.MIN_VALUE) String.format("%.1f \u00b0C", tempRaw / 10f) else na
 
         if (full) {
-            timeView.text = "⚡ Full"; subView.text = ""
+            timeView.text = "\u26a1 Full"; subView.text = ""
         } else if (!charging) {
             timeView.text = "Not charging"; subView.text = ""
         } else if (ma == null) {
@@ -166,7 +176,7 @@ class ChargeDreamService : DreamService() {
             val slowFactor = if (pct >= 80f) 0.7 else 0.4
             val hours = (fastPct / 100.0 * designMah) / ma + (slowPct / 100.0 * designMah) / (ma * slowFactor)
             val m = max(1, (hours * 60).roundToInt())
-            timeView.text = "⚡ " + (if (m >= 60) "" + (m / 60) + " h " + (m % 60) + " min" else "" + m + " min")
+            timeView.text = "\u26a1 " + (if (m >= 60) "" + (m / 60) + " h " + (m % 60) + " min" else "" + m + " min")
             val doneAt = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
                 .format(java.util.Date(System.currentTimeMillis() + m * 60000L))
             subView.text = "Full around " + doneAt
