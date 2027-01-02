@@ -81,6 +81,7 @@ class MainActivity : Activity() {
         val accentGlass = if (useAppGlass) ThemePrefs.accentColorPicked(this) else Color.parseColor("#14806B")
         val textColorMain = if (useAppGlass) Color.WHITE else Color.BLACK
         val textColorMuted = if (useAppGlass) Color.LTGRAY else Color.GRAY
+        val dropOn = ThemePrefs.getDropEffect(this)
 
         val style = ThemePrefs.getGlassStyle(this)
         val intensity = ThemePrefs.getGlassIntensity(this)
@@ -89,7 +90,8 @@ class MainActivity : Activity() {
         val tintColor = if (ThemePrefs.getColoredGlass(this)) accentGlass else Color.WHITE
         val cornerDp = dp(8) + ((ThemePrefs.getCornerRound(this) / 100f) * dp(24))
         val edgeOn = ThemePrefs.getEdgeLight(this)
-        val edgeColor = if (edgeOn) Color.argb(200, Color.red(accentGlass), Color.green(accentGlass), Color.blue(accentGlass)) else null
+
+        val outer = FrameLayout(this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -108,7 +110,10 @@ class MainActivity : Activity() {
         headerRow.addView(TextView(this).apply {
             text = "\u2699 Settings"; textSize = 13f
             setTextColor(accentGlass)
-            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
+            setOnClickListener {
+                if (dropOn) DropEffect.apply(this)
+                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+            }
         })
         root.addView(headerRow)
 
@@ -118,12 +123,12 @@ class MainActivity : Activity() {
             val lp = LinearLayout.LayoutParams(-1, -2)
             lp.topMargin = dp(16); lp.bottomMargin = dp(10)
             layoutParams = lp
-            if (useAppGlass) background = GlassDrawable.make(tintColor, tileAlpha, cornerDp, edgeColor)
+            if (useAppGlass) background = GlassDrawable.make(tintColor, tileAlpha, cornerDp, null)
+            if (dropOn) setOnClickListener { DropEffect.apply(this) }
         }
         timeView = TextView(this).apply {
             textSize = 42f; setTypeface(null, Typeface.BOLD)
             setTextColor(accentGlass)
-            // Soft glow behind the time text, in the same accent color.
             setShadowLayer(dp(14).toFloat(), 0f, 0f, Color.argb(160, Color.red(accentGlass), Color.green(accentGlass), Color.blue(accentGlass)))
         }
         subView = TextView(this).apply {
@@ -132,7 +137,6 @@ class MainActivity : Activity() {
         headerTile.addView(timeView); headerTile.addView(subView)
         root.addView(headerTile)
 
-        // Compact chips, with real space between label and value so they don't touch.
         listOf(
             "Tablet", "Battery level", "Charging", "Charging speed", "Temperature",
             "Voltage", "Capacity now", "Original capacity", "Battery health",
@@ -144,6 +148,7 @@ class MainActivity : Activity() {
                 val lp = LinearLayout.LayoutParams(-2, -2)
                 lp.bottomMargin = dp(14)
                 layoutParams = lp
+                if (dropOn) setOnClickListener { DropEffect.apply(this) }
             }
             line.addView(TextView(this).apply {
                 text = label; textSize = 14f; setTextColor(textColorMuted)
@@ -169,24 +174,30 @@ class MainActivity : Activity() {
         })
 
         if (useAppGlass) {
-            val container = FrameLayout(this)
             val bgView = LiquidBackgroundView(this).apply {
                 setPalette(ThemePrefs.appColors(this@MainActivity))
                 setGradientStyle(ThemePrefs.getGradientStyleApp(this@MainActivity))
+                setGradientOn(ThemePrefs.getGradientOnApp(this@MainActivity))
             }
             if (ThemePrefs.getAnimatedBg(this)) {
                 liquid = bgView
-                container.addView(bgView, FrameLayout.LayoutParams(-1, -1))
+                outer.addView(bgView, FrameLayout.LayoutParams(-1, -1))
                 if (Build.VERSION.SDK_INT >= 31) {
                     val blurPx = (ThemePrefs.getBgBlur(this) / 100f) * dp(20)
                     if (blurPx > 0.5f) bgView.setRenderEffect(RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP))
                 }
             } else {
-                container.setBackgroundColor(ThemePrefs.appColors(this)[0])
+                outer.setBackgroundColor(ThemePrefs.appColors(this)[0])
+            }
+            if (edgeOn) {
+                val glow = StaticEdgeGlowView(this).apply {
+                    setColors(ThemePrefs.appColors(this@MainActivity).sliceArray(2..3))
+                }
+                outer.addView(glow, FrameLayout.LayoutParams(-1, -1))
             }
             val scroll = ScrollView(this).apply { addView(root) }
-            container.addView(scroll, FrameLayout.LayoutParams(-1, -1))
-            setContentView(container)
+            outer.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+            setContentView(outer)
         } else {
             setContentView(ScrollView(this).apply { addView(root) })
         }
@@ -211,12 +222,19 @@ class MainActivity : Activity() {
             else if (abs(raw) < 10_000) abs(raw).toDouble() else abs(raw) / 1000.0
         val watts: Double? = if (ma != null && mv > 0) ma * mv / 1_000_000.0 else null
 
+        // Capacity now: charge counter divided by charge level (needs level above ~20%).
+        val counterUah = try { bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER) } catch (e: Throwable) { 0 }
+        val capNow: Double? = if (counterUah > 0 && pct >= 20f) counterUah / 1000.0 / (pct / 100.0) else null
+
         var healthPct: Int? = null
         if (Build.VERSION.SDK_INT >= 34) {
             try {
                 val soh = bm.getIntProperty(10)
                 if (soh in 1..100) healthPct = soh
             } catch (e: Throwable) { }
+        }
+        if (healthPct == null && capNow != null) {
+            healthPct = min(100.0, capNow / designMah * 100.0).roundToInt()
         }
         var cycles: Int? = null
         if (Build.VERSION.SDK_INT >= 34) {
@@ -235,9 +253,9 @@ class MainActivity : Activity() {
             else na
         rows["Temperature"]?.text = if (tempRaw != Int.MIN_VALUE) String.format("%.1f \u00b0C", tempRaw / 10f) else na
         rows["Voltage"]?.text = if (mv > 0) String.format("%.2f V", mv / 1000f) else na
-        rows["Capacity now"]?.text = "Not shown (unreliable on this tablet)"
+        rows["Capacity now"]?.text = if (capNow != null) "" + capNow.roundToInt() + " mAh (may be inaccurate)" else "Needs level above 20%"
         rows["Original capacity"]?.text = "" + designMah.roundToInt() + " mAh"
-        rows["Battery health"]?.text = if (healthPct != null) "" + healthPct + "%" else "Not reported by tablet"
+        rows["Battery health"]?.text = if (healthPct != null) "" + healthPct + "% (may be inaccurate)" else na
         rows["Health status"]?.text = when (healthCode) {
             BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
             BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheated"
