@@ -12,7 +12,6 @@ import android.graphics.Shader
 import android.graphics.SweepGradient
 import android.view.View
 import android.view.animation.LinearInterpolator
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 object ThemePrefs {
@@ -36,6 +35,7 @@ object ThemePrefs {
     const val KEY_COLORED_GLASS = "glass_colored"
     const val KEY_ANIMATED_BG = "glass_animated_bg"
     const val KEY_EDGE_LIGHT = "glass_edge_light"
+    const val KEY_DROP_EFFECT = "liquid_drop_effect"
 
     const val KEY_SAVER_INTENSITY = "saver_glass_intensity"
     const val KEY_SAVER_CORNER = "saver_glass_corner"
@@ -45,6 +45,8 @@ object ThemePrefs {
 
     const val KEY_GRADIENT_STYLE_APP = "gradient_style_app"
     const val KEY_GRADIENT_STYLE_SAVER = "gradient_style_saver"
+    const val KEY_GRADIENT_ON_APP = "gradient_on_app"
+    const val KEY_GRADIENT_ON_SAVER = "gradient_on_saver"
 
     val THEMES = arrayOf(
         "Galaxy"      to intArrayOf(Color.parseColor("#1A0B2E"), Color.parseColor("#2A1240"), Color.parseColor("#8A5CF6"), Color.parseColor("#B07CFF")),
@@ -145,6 +147,9 @@ object ThemePrefs {
     fun getEdgeLight(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_EDGE_LIGHT, false)
     fun setEdgeLight(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean(KEY_EDGE_LIGHT, on).apply() }
 
+    fun getDropEffect(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_DROP_EFFECT, true)
+    fun setDropEffect(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean(KEY_DROP_EFFECT, on).apply() }
+
     fun getSaverIntensity(ctx: Context): Int = prefs(ctx).getInt(KEY_SAVER_INTENSITY, 40)
     fun setSaverIntensity(ctx: Context, v: Int) { prefs(ctx).edit().putInt(KEY_SAVER_INTENSITY, v.coerceIn(0, 100)).apply() }
 
@@ -172,6 +177,12 @@ object ThemePrefs {
     }
     fun setGradientStyleSaver(ctx: Context, index: Int) { prefs(ctx).edit().putInt(KEY_GRADIENT_STYLE_SAVER, index).apply() }
 
+    fun getGradientOnApp(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_GRADIENT_ON_APP, true)
+    fun setGradientOnApp(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean(KEY_GRADIENT_ON_APP, on).apply() }
+
+    fun getGradientOnSaver(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_GRADIENT_ON_SAVER, true)
+    fun setGradientOnSaver(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean(KEY_GRADIENT_ON_SAVER, on).apply() }
+
     fun resetGlassDefaults(ctx: Context) {
         setAccentIndex(ctx, 0); setGlassStyle(ctx, 1); setGlassIntensity(ctx, 40)
         setCornerRound(ctx, 70); setBgBlur(ctx, 70); setColoredGlass(ctx, true)
@@ -179,17 +190,18 @@ object ThemePrefs {
     }
 }
 
-// Moving blurred color blobs over a configurable gradient background.
 class LiquidBackgroundView(context: Context) : View(context) {
     private var palette: IntArray = ThemePrefs.colors(context)
     private var durationMs: Long = ThemePrefs.speedDuration(context)
     private var gradientStyle: Int = 0
+    private var gradientOn: Boolean = true
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var t = 0f
     private var animator: ValueAnimator? = null
 
     fun setPalette(colors: IntArray) { palette = colors; invalidate() }
     fun setGradientStyle(style: Int) { gradientStyle = style; invalidate() }
+    fun setGradientOn(on: Boolean) { gradientOn = on; invalidate() }
     fun setSpeedMs(ms: Long) { durationMs = ms; val wasRunning = animator?.isRunning == true; if (wasRunning) { stop(); start() } }
 
     fun start() {
@@ -205,20 +217,26 @@ class LiquidBackgroundView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
-        paint.shader = when (gradientStyle) {
-            1 -> LinearGradient(0f, 0f, 0f, h, palette[0], palette[1], Shader.TileMode.CLAMP)
-            2 -> LinearGradient(0f, 0f, w, 0f, palette[0], palette[1], Shader.TileMode.CLAMP)
-            3 -> RadialGradient(w / 2f, h / 2f, max(w, h) / 1.3f, palette[0], palette[1], Shader.TileMode.CLAMP)
-            else -> LinearGradient(0f, 0f, w, h, palette[0], palette[1], Shader.TileMode.CLAMP)
+        if (!gradientOn) {
+            paint.shader = null
+            paint.color = palette[0]
+            canvas.drawRect(0f, 0f, w, h, paint)
+        } else {
+            paint.shader = when (gradientStyle) {
+                1 -> LinearGradient(0f, 0f, 0f, h, palette[0], palette[1], Shader.TileMode.CLAMP)
+                2 -> LinearGradient(0f, 0f, w, 0f, palette[0], palette[1], Shader.TileMode.CLAMP)
+                3 -> RadialGradient(w / 2f, h / 2f, biggerOf(w, h) / 1.3f, palette[0], palette[1], Shader.TileMode.CLAMP)
+                else -> LinearGradient(0f, 0f, w, h, palette[0], palette[1], Shader.TileMode.CLAMP)
+            }
+            canvas.drawRect(0f, 0f, w, h, paint)
         }
-        canvas.drawRect(0f, 0f, w, h, paint)
         val angle = t * 2f * Math.PI.toFloat()
         drawBlob(canvas, w * (0.5f + 0.28f * sin(angle.toDouble()).toFloat()), h * 0.3f, w * 0.55f, palette[2])
         drawBlob(canvas, w * (0.5f + 0.3f * sin((angle + 2f).toDouble()).toFloat()), h * 0.7f, w * 0.5f, palette[3])
         drawBlob(canvas, w * (0.5f + 0.25f * sin((angle + 4f).toDouble()).toFloat()), h * 0.5f, w * 0.35f, palette[2])
     }
 
-    private fun max(a: Float, b: Float) = if (a > b) a else b
+    private fun biggerOf(a: Float, b: Float) = if (a > b) a else b
 
     private fun drawBlob(canvas: Canvas, cx: Float, cy: Float, radius: Float, color: Int) {
         val c = Color.argb(80, Color.red(color), Color.green(color), Color.blue(color))
@@ -227,7 +245,7 @@ class LiquidBackgroundView(context: Context) : View(context) {
     }
 }
 
-// A rotating glow ring drawn just inside the screen's edges, for the "spinning lights" option.
+// A rotating glow ring using the theme's own colors, drawn near the screen's edge.
 class SpinningEdgeLightView(context: Context) : View(context) {
     private var colors: IntArray = intArrayOf(Color.MAGENTA, Color.CYAN, Color.YELLOW, Color.MAGENTA)
     private var angle = 0f
@@ -250,8 +268,9 @@ class SpinningEdgeLightView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
         if (w <= 0 || h <= 0) return
-        val strokeWidth = height.coerceAtMost(width) * 0.02f
+        val strokeWidth = height.coerceAtMost(width) * 0.025f
         paint.strokeWidth = strokeWidth
+        paint.maskFilter = android.graphics.BlurMaskFilter(strokeWidth * 0.6f, android.graphics.BlurMaskFilter.Blur.NORMAL)
         val sweep = SweepGradient(w / 2f, h / 2f, colors, null)
         paint.shader = sweep
         canvas.save()
@@ -259,6 +278,26 @@ class SpinningEdgeLightView(context: Context) : View(context) {
         val inset = strokeWidth / 2f
         canvas.drawRect(RectF(inset, inset, w - inset, h - inset), paint)
         canvas.restore()
+    }
+}
+
+// A static, softly blurred glow ring for the app screen's own edge lighting (no animation,
+// just a glow using the theme colors around the screen edge).
+class StaticEdgeGlowView(context: Context) : View(context) {
+    private var colors: IntArray = intArrayOf(Color.MAGENTA, Color.CYAN)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+
+    fun setColors(c: IntArray) { colors = c; invalidate() }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat(); val h = height.toFloat()
+        if (w <= 0 || h <= 0) return
+        val strokeWidth = height.coerceAtMost(width) * 0.02f
+        paint.strokeWidth = strokeWidth
+        paint.maskFilter = android.graphics.BlurMaskFilter(strokeWidth * 0.8f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        paint.shader = SweepGradient(w / 2f, h / 2f, colors + colors[0], null)
+        val inset = strokeWidth / 2f
+        canvas.drawRect(RectF(inset, inset, w - inset, h - inset), paint)
     }
 }
 
@@ -274,5 +313,16 @@ object GlassDrawable {
             intArrayOf(Color.argb(90, 255, 255, 255), Color.argb(0, 255, 255, 255), Color.argb(40, 0, 0, 0))
         ).apply { cornerRadius = cornerPx }
         return android.graphics.drawable.LayerDrawable(arrayOf(base, highlight))
+    }
+}
+
+// "Liquid drop" tap feedback: a quick zoom-in-then-settle, like a drop magnifying the spot it lands on.
+object DropEffect {
+    fun apply(view: View) {
+        view.animate().cancel()
+        view.scaleX = 1f; view.scaleY = 1f
+        view.animate().scaleX(1.12f).scaleY(1.12f).setDuration(90).withEndAction {
+            view.animate().scaleX(1f).scaleY(1f).setDuration(160).start()
+        }.start()
     }
 }
