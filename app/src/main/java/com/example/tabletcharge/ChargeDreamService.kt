@@ -66,6 +66,7 @@ class ChargeDreamService : DreamService() {
             setPalette(ThemePrefs.colors(this@ChargeDreamService))
             setSpeedMs(ThemePrefs.speedDuration(this@ChargeDreamService))
             setGradientStyle(ThemePrefs.getGradientStyleSaver(this@ChargeDreamService))
+            setGradientOn(ThemePrefs.getGradientOnSaver(this@ChargeDreamService))
         }
         container.addView(liquid, FrameLayout.LayoutParams(-1, -1))
 
@@ -84,8 +85,9 @@ class ChargeDreamService : DreamService() {
         val alpha = ((60 * intensity) / 40f).roundToInt().coerceIn(15, 200)
 
         if (ThemePrefs.getSaverSpinLights(this)) {
+            val palette = ThemePrefs.colors(this)
             val ring = SpinningEdgeLightView(this).apply {
-                setColors(ThemePrefs.colors(this@ChargeDreamService).sliceArray(2..3) + ThemePrefs.colors(this@ChargeDreamService)[2])
+                setColors(intArrayOf(palette[2], palette[3], palette[2]))
             }
             spinLights = ring
             container.addView(ring, FrameLayout.LayoutParams(-1, -1))
