@@ -158,19 +158,19 @@ class SettingsActivity : Activity() {
             return list
         }
 
-        // --- App background theme ---
         sectionTitle("App background theme", 0)
         root.addView(makeColorCircleRow(
-            ThemePrefs.THEMES.size,
-            { ThemePrefs.THEMES[it].second[2] },
-            { ThemePrefs.getAppThemeIndex(this) },
-            { ThemePrefs.setAppThemeIndex(this, it); recreate() }
+            ThemePrefs.THEMES.size, { ThemePrefs.THEMES[it].second[2] },
+            { ThemePrefs.getAppThemeIndex(this) }, { ThemePrefs.setAppThemeIndex(this, it); recreate() }
         ))
+
+        sectionTitle("Gradient on  /  off")
+        root.addView(makeSwitch("Gradient background (off = flat single color)",
+            { ThemePrefs.getGradientOnApp(this) }, { ThemePrefs.setGradientOnApp(this, it); recreate() }))
 
         sectionTitle("Gradient style")
         root.addView(makeTextRowPicker(
-            ThemePrefs.GRADIENT_STYLE_NAMES,
-            { ThemePrefs.getGradientStyleApp(this) },
+            ThemePrefs.GRADIENT_STYLE_NAMES, { ThemePrefs.getGradientStyleApp(this) },
             { ThemePrefs.setGradientStyleApp(this, it); recreate() }
         ))
 
@@ -185,20 +185,15 @@ class SettingsActivity : Activity() {
         masterRow.apply {
             textSize = 16f
             setPadding(dp(4), dp(14), dp(4), dp(14))
-            setOnClickListener {
-                ThemePrefs.setAppGlass(this@SettingsActivity, !ThemePrefs.getAppGlass(this@SettingsActivity))
-                recreate()
-            }
+            setOnClickListener { ThemePrefs.setAppGlass(this@SettingsActivity, !ThemePrefs.getAppGlass(this@SettingsActivity)); recreate() }
         }
         redrawMaster()
         root.addView(masterRow)
 
         sectionTitle("Glass accent color")
         root.addView(makeColorCircleRow(
-            ThemePrefs.ACCENT_COLORS.size,
-            { ThemePrefs.ACCENT_COLORS[it] },
-            { ThemePrefs.getAccentIndex(this) },
-            { ThemePrefs.setAccentIndex(this, it); recreate() }
+            ThemePrefs.ACCENT_COLORS.size, { ThemePrefs.ACCENT_COLORS[it] },
+            { ThemePrefs.getAccentIndex(this) }, { ThemePrefs.setAccentIndex(this, it); recreate() }
         ))
 
         root.addView(makeSwitch("Glass accent color on  (off = plain white glass)",
@@ -226,16 +221,12 @@ class SettingsActivity : Activity() {
         }
         redrawStyles()
 
-        root.addView(makeSlider("Liquid glass intensity",
-            { ThemePrefs.getGlassIntensity(this) }, { ThemePrefs.setGlassIntensity(this, it) }))
-        root.addView(makeSlider("Corner roundness",
-            { ThemePrefs.getCornerRound(this) }, { ThemePrefs.setCornerRound(this, it) }))
-        root.addView(makeSlider("Background blur (Android 12+)",
-            { ThemePrefs.getBgBlur(this) }, { ThemePrefs.setBgBlur(this, it) }))
-        root.addView(makeSwitch("Animated liquid background",
-            { ThemePrefs.getAnimatedBg(this) }, { ThemePrefs.setAnimatedBg(this, it) }))
-        root.addView(makeSwitch("Edge lighting (glow around panel)",
-            { ThemePrefs.getEdgeLight(this) }, { ThemePrefs.setEdgeLight(this, it) }))
+        root.addView(makeSlider("Liquid glass intensity", { ThemePrefs.getGlassIntensity(this) }, { ThemePrefs.setGlassIntensity(this, it) }))
+        root.addView(makeSlider("Corner roundness", { ThemePrefs.getCornerRound(this) }, { ThemePrefs.setCornerRound(this, it) }))
+        root.addView(makeSlider("Background blur (Android 12+)", { ThemePrefs.getBgBlur(this) }, { ThemePrefs.setBgBlur(this, it) }))
+        root.addView(makeSwitch("Animated liquid background", { ThemePrefs.getAnimatedBg(this) }, { ThemePrefs.setAnimatedBg(this, it) }))
+        root.addView(makeSwitch("Edge lighting (glow ring using theme colors)", { ThemePrefs.getEdgeLight(this) }, { ThemePrefs.setEdgeLight(this, it); recreate() }))
+        root.addView(makeSwitch("Liquid drop tap effect", { ThemePrefs.getDropEffect(this) }, { ThemePrefs.setDropEffect(this, it) }))
 
         root.addView(TextView(this).apply {
             text = "Reset glass to defaults"
@@ -250,25 +241,24 @@ class SettingsActivity : Activity() {
             setOnClickListener { ThemePrefs.resetGlassDefaults(this@SettingsActivity); recreate() }
         })
 
-        // --- Screen saver theme ---
         sectionTitle("Screen saver theme")
         root.addView(makeColorCircleRow(
-            ThemePrefs.THEMES.size,
-            { ThemePrefs.THEMES[it].second[2] },
-            { ThemePrefs.getIndex(this) },
-            { ThemePrefs.setIndex(this, it) }
+            ThemePrefs.THEMES.size, { ThemePrefs.THEMES[it].second[2] },
+            { ThemePrefs.getIndex(this) }, { ThemePrefs.setIndex(this, it) }
         ))
+
+        sectionTitle("Screen saver gradient on  /  off")
+        root.addView(makeSwitch("Gradient background (off = flat single color)",
+            { ThemePrefs.getGradientOnSaver(this) }, { ThemePrefs.setGradientOnSaver(this, it) }))
 
         sectionTitle("Screen saver gradient style")
         root.addView(makeTextRowPicker(
-            ThemePrefs.GRADIENT_STYLE_NAMES,
-            { ThemePrefs.getGradientStyleSaver(this) },
+            ThemePrefs.GRADIENT_STYLE_NAMES, { ThemePrefs.getGradientStyleSaver(this) },
             { ThemePrefs.setGradientStyleSaver(this, it) }
         ))
 
         sectionTitle("Animation speed")
-        root.addView(makeSlider("Slow \u2190 \u2192 Fast",
-            { ThemePrefs.getSpeedPct(this) }, { ThemePrefs.setSpeedPct(this, it) }))
+        root.addView(makeSlider("Slow \u2190 \u2192 Fast", { ThemePrefs.getSpeedPct(this) }, { ThemePrefs.setSpeedPct(this, it) }))
 
         sectionTitle("Screen saver liquid glass effect")
         val glassRow = TextView(this)
@@ -282,33 +272,21 @@ class SettingsActivity : Activity() {
             textSize = 16f
             setPadding(dp(4), dp(14), dp(4), dp(14))
             gravity = Gravity.CENTER_VERTICAL
-            setOnClickListener {
-                ThemePrefs.setGlass(this@SettingsActivity, !ThemePrefs.getGlass(this@SettingsActivity))
-                redrawGlass()
-            }
+            setOnClickListener { ThemePrefs.setGlass(this@SettingsActivity, !ThemePrefs.getGlass(this@SettingsActivity)); redrawGlass() }
         }
         redrawGlass()
         root.addView(glassRow)
 
         root.addView(makeSwitch("Screen saver glass accent color on  (off = plain white glass)",
             { ThemePrefs.getSaverColoredGlass(this) }, { ThemePrefs.setSaverColoredGlass(this, it) }))
-
         root.addView(makeSwitch("Spinning gradient lights (rotating ring around the edges)",
             { ThemePrefs.getSaverSpinLights(this) }, { ThemePrefs.setSaverSpinLights(this, it) }))
-
-        root.addView(makeSlider("Screen saver glass intensity",
-            { ThemePrefs.getSaverIntensity(this) }, { ThemePrefs.setSaverIntensity(this, it) }))
-        root.addView(makeSlider("Screen saver corner roundness",
-            { ThemePrefs.getSaverCorner(this) }, { ThemePrefs.setSaverCorner(this, it) }))
-        root.addView(makeSlider("Screen saver background blur (Android 12+)",
-            { ThemePrefs.getSaverBlur(this) }, { ThemePrefs.setSaverBlur(this, it) }))
+        root.addView(makeSlider("Screen saver glass intensity", { ThemePrefs.getSaverIntensity(this) }, { ThemePrefs.setSaverIntensity(this, it) }))
+        root.addView(makeSlider("Screen saver corner roundness", { ThemePrefs.getSaverCorner(this) }, { ThemePrefs.setSaverCorner(this, it) }))
+        root.addView(makeSlider("Screen saver background blur (Android 12+)", { ThemePrefs.getSaverBlur(this) }, { ThemePrefs.setSaverBlur(this, it) }))
 
         sectionTitle("Panel size")
-        root.addView(makeTextRowPicker(
-            ThemePrefs.SIZE_NAMES,
-            { ThemePrefs.getSizeIndex(this) },
-            { ThemePrefs.setSizeIndex(this, it) }
-        ))
+        root.addView(makeTextRowPicker(ThemePrefs.SIZE_NAMES, { ThemePrefs.getSizeIndex(this) }, { ThemePrefs.setSizeIndex(this, it) }))
 
         sectionTitle("Panel position (drag the dot)")
         val picker = PositionPickerView(this)
@@ -362,6 +340,7 @@ class SettingsActivity : Activity() {
             val bg = LiquidBackgroundView(this).apply {
                 setPalette(ThemePrefs.appColors(this@SettingsActivity))
                 setGradientStyle(ThemePrefs.getGradientStyleApp(this@SettingsActivity))
+                setGradientOn(ThemePrefs.getGradientOnApp(this@SettingsActivity))
             }
             container.addView(bg, FrameLayout.LayoutParams(-1, -1))
             bg.start()
